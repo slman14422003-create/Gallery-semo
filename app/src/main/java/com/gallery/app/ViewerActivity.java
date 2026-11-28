@@ -696,7 +696,7 @@ public class ViewerActivity extends BaseActivity {
             va.start();
         };
         // wait a moment for the whole picture; after that go with the tile picture and swap when it arrives
-        ui.postDelayed(go[0], 180);
+        ui.postDelayed(go[0], 240);
     }
 
     /** Waits (briefly) until the pager page has a picture, then crossfades the transition picture away. */
@@ -736,11 +736,11 @@ public class ViewerActivity extends BaseActivity {
         PhotoView p = currentPhoto();
         Drawable d = null;
         RectF start = null;
-        if (tile != null && !m.video && p != null) {
+        if (!m.video && p != null) {
             if (p.isZoomed()) p.reset();
             start = screenImageRect(p);
             d = p.getDrawable();
-        } else if (tile != null && m.video) {
+        } else if (m.video) {
             RecyclerView rv = (RecyclerView) pager.getChildAt(0);
             RecyclerView.ViewHolder vh = rv.findViewHolderForAdapterPosition(current);
             if (vh instanceof Adapter.VH) {
@@ -752,7 +752,7 @@ public class ViewerActivity extends BaseActivity {
                 }
             }
         }
-        if (tile == null || start == null || d == null) {
+        if (start == null || d == null) {
             closedByHero = false;
             finish();
             return;
@@ -760,7 +760,10 @@ public class ViewerActivity extends BaseActivity {
         closing = true;
         closedByHero = true;
         final RectF a = toRoot(new Rect(Math.round(start.left), Math.round(start.top), Math.round(start.right), Math.round(start.bottom)));
-        final RectF b = toRoot(tile);
+        final boolean onGrid = tile != null;
+        // tile scrolled off screen: the picture shrinks toward its own centre and fades instead of just vanishing
+        final RectF b = onGrid ? toRoot(tile) : new RectF(a.centerX() - a.width() * 0.3f, a.centerY() - a.height() * 0.3f,
+                a.centerX() + a.width() * 0.3f, a.centerY() + a.height() * 0.3f);
         Drawable.ConstantState cs = d.getConstantState();
         hero.setImage(cs != null ? cs.newDrawable(getResources()) : d);
         hero.setAlpha(1f);
@@ -776,6 +779,7 @@ public class ViewerActivity extends BaseActivity {
         va.addUpdateListener(x -> {
             float t = (float) x.getAnimatedValue();
             positionHero(lerp(a, b, t));
+            if (!onGrid) hero.setAlpha(1f - t);
             openP = bgStart * (1f - t);
             barsP = barsStart * Math.max(0f, 1f - t * 3f);
             applyChrome();

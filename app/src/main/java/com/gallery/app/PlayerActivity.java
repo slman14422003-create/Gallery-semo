@@ -126,6 +126,12 @@ public class PlayerActivity extends BaseActivity {
             getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
         build();
+        try {
+            speed = Float.parseFloat(Store.str(this, "speed", "1"));
+        } catch (NumberFormatException e) {
+            speed = 1f;
+        }
+        speedBtn.setText(fmtSpeed(speed) + "×");
         subPicker = registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::onSubtitlePicked);
         lockBack = new OnBackPressedCallback(false) {
             @Override
@@ -212,12 +218,16 @@ public class PlayerActivity extends BaseActivity {
 
         controls = new FrameLayout(this);
         root.addView(controls, new FrameLayout.LayoutParams(-1, -1));
+        // iPhone video: the picture is dimmed while the controls are up
+        View dim = new View(this);
+        dim.setBackgroundColor(0x59000000);
+        controls.addView(dim, new FrameLayout.LayoutParams(-1, -1));
 
         // top (iOS 26 Photos video): glass back circle, centred title pill, "..." circle with the menu
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        ImageButton back = glass(R.drawable.ic_back, R.string.back, 0x66000000);
+        ImageButton back = glass(R.drawable.ic_back, R.string.back, 0x73000000);
         back.setOnClickListener(v -> finish());
         topBar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         titleTv = new TextView(this);
@@ -230,99 +240,98 @@ public class PlayerActivity extends BaseActivity {
         titleTv.setGravity(Gravity.CENTER);
         GradientDrawable tg = new GradientDrawable();
         tg.setCornerRadius(Ui.dp(this, 23));
-        tg.setColor(0x66000000);
+        tg.setColor(0x73000000);
         tg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), 0x33FFFFFF);
         titleTv.setBackground(tg);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1f);
         tlp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         topBar.addView(titleTv, tlp);
         engineTv = new TextView(this);                  // kept for engine.name(); the engine switch now lives in the "..." menu
-        ImageButton moreTop = glass(R.drawable.ic_more, R.string.t_more, 0x66000000);
+        ImageButton moreTop = glass(R.drawable.ic_more, R.string.t_more, 0x73000000);
         moreTop.setOnClickListener(v -> showMore(v));
         topBar.addView(moreTop, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         controls.addView(topBar, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
-        // centre: previous / back 10 / PLAY / forward 10 / next, so the thumb never has to reach the screen edge
+        // centre (iPhone): bare white glyphs, no discs - previous, back 10, play / pause, forward 10, next
         centerBar = new LinearLayout(this);
         centerBar.setOrientation(LinearLayout.HORIZONTAL);
         centerBar.setGravity(Gravity.CENTER);
         centerBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        ImageButton prev = glass(R.drawable.ic_skip_prev, R.string.prev, 0x66000000);
-        ImageButton rew = glass(R.drawable.ic_rewind, R.string.back10, 0x66000000);
-        ImageButton fwd = glass(R.drawable.ic_forward, R.string.fwd10, 0x66000000);
-        ImageButton next = glass(R.drawable.ic_skip_next, R.string.next, 0x66000000);
-        playBtn = glass(R.drawable.ic_play_fill, R.string.play, 0x99000000);
-        int pp = Ui.dp(this, 24);
-        playBtn.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        playBtn.setPadding(pp, pp, pp, pp);
+        ImageButton prev = bare(R.drawable.ic_skip_prev, R.string.prev, 34);
+        ImageButton rew = bare(R.drawable.ic_rewind, R.string.back10, 48);
+        ImageButton fwd = bare(R.drawable.ic_forward, R.string.fwd10, 48);
+        ImageButton next = bare(R.drawable.ic_skip_next, R.string.next, 34);
+        playBtn = bare(R.drawable.ic_play_fill, R.string.play, 72);
         prev.setOnClickListener(v -> step(-1));
         next.setOnClickListener(v -> step(1));
         rew.setOnClickListener(v -> skip(-10_000));
         fwd.setOnClickListener(v -> skip(10_000));
         playBtn.setOnClickListener(v -> togglePlay());
-        int[] sizes = {44, 54, 80, 54, 44};
+        int[] sizes = {34, 48, 72, 48, 34};
         ImageButton[] tb = {prev, rew, playBtn, fwd, next};
         for (int i = 0; i < tb.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, sizes[i]), Ui.dp(this, sizes[i]));
-            lp.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+            lp.setMargins(Ui.dp(this, i == 2 ? 22 : 14), 0, Ui.dp(this, i == 2 ? 22 : 14), 0);
             centerBar.addView(tb[i], lp);
         }
         controls.addView(centerBar, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
-        // bottom: one glass panel, seek bar with the times on top and the tools in a single evenly spaced row
+        // bottom (iPhone): thin scrubber that grows under the finger, elapsed on the left and remaining on the right,
+        // and the tools in one glass capsule underneath
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
-        bottomBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 8));
-        GradientDrawable pg = new GradientDrawable();
-        pg.setCornerRadius(Ui.dp(this, 30));
-        pg.setColor(0x99000000);
-        pg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), 0x33FFFFFF);
-        bottomBar.setBackground(pg);
+        bottomBar.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         curTv = timeText();
         durTv = timeText();
         seek = new SeekBar(this);
         seek.setMax(1000);
-        seek.setProgressTintList(ColorStateList.valueOf(Color.WHITE));
-        seek.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
-        seek.setProgressBackgroundTintList(ColorStateList.valueOf(0x55FFFFFF));
-        seek.setSecondaryProgressTintList(ColorStateList.valueOf(0x44FFFFFF));
+        seek.setThumb(null);
+        seek.setSplitTrack(false);
+        seek.setPadding(0, 0, 0, 0);
+        seek.setProgressDrawable(scrubberTrack());
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                if (fromUser && engine != null) curTv.setText(Fmt.dur(engine.duration() * p / 1000));
+                if (fromUser && engine != null) setTimes(engine.duration() * p / 1000, engine.duration());
             }
 
             @Override
             public void onStartTrackingTouch(SeekBar s) {
                 dragging = true;
                 ui.removeCallbacks(hideRun);
+                s.animate().scaleY(2.2f).setDuration(160).start();
             }
 
             @Override
             public void onStopTrackingTouch(SeekBar s) {
                 dragging = false;
+                s.animate().scaleY(1f).setDuration(200).start();
                 if (engine != null) engine.seekTo(engine.duration() * s.getProgress() / 1000);
                 scheduleHide();
             }
         });
-        LinearLayout seekRow = new LinearLayout(this);
-        seekRow.setGravity(Gravity.CENTER_VERTICAL);
-        seekRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        seekRow.addView(curTv);
-        seekRow.addView(seek, new LinearLayout.LayoutParams(0, Ui.dp(this, 36), 1f));
-        seekRow.addView(durTv);
-        bottomBar.addView(seekRow, new LinearLayout.LayoutParams(-1, -2));
-
-        View divider = new View(this);
-        divider.setBackgroundColor(0x1FFFFFFF);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
-        dlp.setMargins(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2));
-        bottomBar.addView(divider, dlp);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 30));
+        bottomBar.addView(seek, slp);
+        LinearLayout timeRow = new LinearLayout(this);
+        timeRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        timeRow.addView(curTv, new LinearLayout.LayoutParams(0, -2, 1f));
+        timeRow.addView(durTv, new LinearLayout.LayoutParams(0, -2, 1f));
+        curTv.setGravity(Gravity.START);
+        durTv.setGravity(Gravity.END);
+        LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2);
+        trp.bottomMargin = Ui.dp(this, 12);
+        bottomBar.addView(timeRow, trp);
 
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setGravity(Gravity.CENTER_VERTICAL);
         tools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        tools.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+        GradientDrawable pg = new GradientDrawable();
+        pg.setCornerRadius(Ui.dp(this, 32));
+        pg.setColor(0x73000000);
+        pg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), 0x33FFFFFF);
+        tools.setBackground(pg);
         tools.addView(toolIconFlat(R.drawable.ic_lock, R.string.t_lock, v -> setLocked(true)), toolLp());
         speedBtn = new TextView(this);
         speedBtn.setText("1×");
@@ -341,7 +350,7 @@ public class PlayerActivity extends BaseActivity {
         tools.addView(toolIconFlat(R.drawable.ic_share, R.string.share, v -> {
             if (!playlist.isEmpty()) Actions.share(this, java.util.Collections.singletonList(playlist.get(idx)));
         }), toolLp());
-        bottomBar.addView(tools, new LinearLayout.LayoutParams(-1, Ui.dp(this, 46)));
+        bottomBar.addView(tools, new LinearLayout.LayoutParams(-1, Ui.dp(this, 54)));
         controls.addView(bottomBar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         hud = new TextView(this);
@@ -386,11 +395,49 @@ public class PlayerActivity extends BaseActivity {
         });
     }
 
+    /** Bare white glyph with no background (iPhone transport controls). */
+    private ImageButton bare(int icon, int desc, int sizeDp) {
+        ImageButton b = new ImageButton(this);
+        b.setImageResource(icon);
+        b.setImageTintList(ColorStateList.valueOf(Color.WHITE));
+        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int pad = Ui.dp(this, Math.round(sizeDp * 0.18f));
+        b.setPadding(pad, pad, pad, pad);
+        b.setBackground(null);
+        b.setContentDescription(getString(desc));
+        Ui.press(this, b);
+        return b;
+    }
+
+    /** Thin rounded track: translucent white behind, solid white for the played part. */
+    private android.graphics.drawable.Drawable scrubberTrack() {
+        int h = Ui.dp(this, 5);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(h);
+        bg.setColor(0x59FFFFFF);
+        bg.setSize(-1, h);
+        GradientDrawable fg = new GradientDrawable();
+        fg.setCornerRadius(h);
+        fg.setColor(Color.WHITE);
+        fg.setSize(-1, h);
+        android.graphics.drawable.ClipDrawable clip = new android.graphics.drawable.ClipDrawable(fg, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{bg, clip});
+        ld.setId(0, android.R.id.background);
+        ld.setId(1, android.R.id.progress);
+        return ld;
+    }
+
+    /** Elapsed on the left, time remaining (with a minus) on the right. */
+    private void setTimes(long pos, long dur) {
+        curTv.setText(Fmt.dur(pos));
+        if (dur > 0) durTv.setText("-" + Fmt.dur(Math.max(0, dur - pos)));
+    }
+
     private TextView timeText() {
         TextView t = new TextView(this);
         t.setTextColor(Color.WHITE);
-        t.setTextSize(12f);
-        t.setAlpha(0.9f);
+        t.setTextSize(13f);
+        t.setAlpha(0.85f);
         t.setText("0:00");
         t.setMinWidth(Ui.dp(this, 44));
         t.setGravity(Gravity.CENTER);
@@ -430,7 +477,7 @@ public class PlayerActivity extends BaseActivity {
 
             @Override
             public void onReady() {
-                post(() -> durTv.setText(Fmt.dur(engine.duration())));
+                post(() -> setTimes(engine.position(), engine.duration()));
             }
 
             @Override
@@ -801,9 +848,8 @@ public class PlayerActivity extends BaseActivity {
         }
         if (!dragging) {
             if (d > 0) seek.setProgress((int) (p * 1000 / d));
-            curTv.setText(Fmt.dur(p));
+            setTimes(p, d);
         }
-        if (d > 0) durTv.setText(Fmt.dur(d));
         long now = System.currentTimeMillis();
         if (playing && now - lastSave > 5000) {
             lastSave = now;
@@ -1089,6 +1135,7 @@ public class PlayerActivity extends BaseActivity {
         for (final float sp : SPEEDS) {
             rows.add(PullDown.choice(fmtSpeed(sp) + "×", sp == speed, () -> {
                 speed = sp;
+                Store.setStr(this, "speed", fmtSpeed(sp));
                 engine.setSpeed(speed);
                 speedBtn.setText(fmtSpeed(speed) + "×");
                 hudShow(fmtSpeed(speed) + "×");

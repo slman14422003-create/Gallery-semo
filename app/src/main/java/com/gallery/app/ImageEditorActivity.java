@@ -1102,7 +1102,9 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
             Bitmap result = null;
             try {
                 int longest = Math.max(media.w, media.h);
-                int[] tries = {Math.min(longest > 0 ? longest : 4096, 6144), 4096, 3072, 2048};
+                android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                int cap = am == null ? 4096 : (am.isLowRamDevice() || am.getMemoryClass() <= 128 ? 3072 : am.getMemoryClass() <= 256 ? 4096 : 6144);
+                int[] tries = {Math.min(longest > 0 ? longest : 4096, cap), 4096, 3072, 2048};
                 for (int i = 0; i < tries.length && result == null; i++) {
                     if (i > 0 && tries[i] >= tries[i - 1]) continue;
                     Bitmap src = null;

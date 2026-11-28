@@ -79,7 +79,7 @@ final class Tile extends FrameLayout {
         if (gifBadge == null) {
             Context c = getContext();
             gifBadge = new TextView(c);
-            gifBadge.setText("GIF");
+            gifBadge.setText(c.getString(R.string.badge_gif));
             gifBadge.setTextColor(0xFFFFFFFF);
             gifBadge.setTextSize(10);
             gifBadge.setTypeface(Typeface.DEFAULT_BOLD);

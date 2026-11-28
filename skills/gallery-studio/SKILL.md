@@ -69,3 +69,15 @@ Task: viewer open animation cut the photo + app-wide lag + player redesign
 - Glass blur radius 22 -> 16.
 - PlayerActivity: centre row prev / -10 / big play / +10 / next; bottom is one glass panel (seek bar with times, then lock, speed, aspect, rotate, subtitles, audio, share in one even row). The old capsule and tool row were removed.
 - Not compiled here (no Android SDK): check on CI and on a device.
+
+Task: iPhone-style video player
+- PlayerActivity: controls sit on a 35% black dim layer; centre row is bare white glyphs (previous 34dp, back 10 48dp, play 72dp, forward 10 48dp, next 34dp, built by bare()); bottom is a thin 5dp scrubber (no thumb, scaleY 2.2 while dragging) with elapsed on the left and "-remaining" on the right (setTimes), then one glass capsule with lock, speed, aspect, rotate, subtitles, audio, share.
+- Not compiled here: check on CI that ClipDrawable / LayerDrawable track and SeekBar.setThumb(null) look right on a device.
+
+Task: audit fixes batch
+- ViewerActivity.closeViewer: when the tile is scrolled off screen the picture shrinks toward its centre and fades (was a plain finish). Hero wait for the whole photo is 240ms; MediaGrid preloads that same photo (1280px, same Glide options) when a tile is tapped.
+- ImageEditorActivity save: decode cap follows device memory (low RAM 3072, memoryClass <= 256 4096, else 6144).
+- PlayerActivity remembers the chosen speed (Store "speed"); top bar glass matches the bottom capsule. PiP was already supported (manifest + onUserLeaveHint).
+- GIF badge text is string badge_gif (values only). requestLegacyExternalStorage removed from the manifest.
+- Deliberately NOT changed: REQUEST_INSTALL_PACKAGES (the GitHub updater needs it), blur node size (needs device testing), lazy loading of ML Kit / Tesseract / libVLC (needs dynamic feature modules), editor / Settings glass bars, export progress notification.
+- Not compiled here: check on CI and on a device.

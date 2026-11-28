@@ -1120,6 +1120,12 @@ public class MediaGrid extends LinearLayout {
         }
         if (idx < 0) return;
         Hero.set(m.key(), tile != null ? tileRect(tile) : null, tilePx(), this::locate);
+        if (!m.video) {
+            // same options as the viewer's transition picture, so it is already in memory when the viewer asks for it
+            com.bumptech.glide.Glide.with(act).asBitmap().load(m.uri).override(1280, 1280)
+                    .downsample(com.bumptech.glide.load.resource.bitmap.DownsampleStrategy.AT_MOST)
+                    .signature(new com.bumptech.glide.signature.ObjectKey(m.modified + ":" + m.size)).preload(1280, 1280);
+        }
         Actions.openViewer(act, shown, idx);
     }
 }
