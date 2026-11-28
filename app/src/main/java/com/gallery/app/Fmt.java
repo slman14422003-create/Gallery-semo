@@ -58,8 +58,11 @@ public final class Fmt {
         if (ms < 0) ms = 0;
         long t = ms / 1000;
         long h = t / 3600, m = (t % 3600) / 60, sec = t % 60;
-        if (h > 0) return String.format(Locale.US, "%d:%02d:%02d", h, m, sec);
-        return String.format(Locale.US, "%d:%02d", m, sec);
+        StringBuilder sb = new StringBuilder(8);
+        if (h > 0) sb.append(h).append(':').append(m < 10 ? "0" : "").append(m);
+        else sb.append(m);
+        sb.append(':').append(sec < 10 ? "0" : "").append(sec);
+        return sb.toString();
     }
 
     public static String dateLong(long t) {

@@ -1073,7 +1073,7 @@ public class MediaGrid extends LinearLayout {
         if (Math.abs(anchor - lastPreload) < cols) return;        // once per row, not per pixel
         lastPreload = anchor;
         int px = tilePx();
-        int n = cols * 4;
+        int n = cols * 3;
         for (int i = 1; i <= n; i++) {
             int p = down ? last + i : first - i;
             if (p < 0 || p >= items.size()) break;

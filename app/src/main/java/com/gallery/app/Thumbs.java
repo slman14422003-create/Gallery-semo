@@ -5,6 +5,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.widget.ImageView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DecodeFormat;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.signature.ObjectKey;
 
 /** Grid / album thumbnails through Glide (disk + memory cached, video frames included). */
@@ -19,6 +21,8 @@ final class Thumbs {
                 .load(m.uri)
                 .override(px, px)
                 .centerCrop()
+                .format(DecodeFormat.PREFER_RGB_565)
+                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
                 .signature(new ObjectKey(m.modified + ":" + m.size))
                 .placeholder(new ColorDrawable(Ui.color(c, R.color.surface_high)))
                 .dontAnimate()
@@ -32,6 +36,8 @@ final class Thumbs {
                 .load(m.uri)
                 .override(px, px)
                 .centerCrop()
+                .format(DecodeFormat.PREFER_RGB_565)
+                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
                 .signature(new ObjectKey(m.modified + ":" + m.size))
                 .preload(px, px);
     }

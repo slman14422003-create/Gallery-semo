@@ -6,6 +6,8 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
@@ -45,6 +47,8 @@ import androidx.viewpager2.widget.MarginPageTransformer;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
 import com.bumptech.glide.signature.ObjectKey;
 
@@ -72,8 +76,8 @@ public class ViewerActivity extends BaseActivity {
     private RecyclerView strip;
     private LinearLayoutManager stripLm;
     private FrameLayout heroLayer;
-    private ImageView hero;
-    private FrameLayout.LayoutParams heroLp;
+    private HeroView hero;
+    private boolean heroFull;
     private View menuGlass;
     private BlurTarget blurTarget;
     private TextView titleTv, subTv;
@@ -207,10 +211,8 @@ public class ViewerActivity extends BaseActivity {
 
         heroLayer = new FrameLayout(this);
         heroLayer.setVisibility(View.GONE);
-        hero = new ImageView(this);
-        hero.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        heroLp = new FrameLayout.LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT);
-        heroLayer.addView(hero, heroLp);
+        hero = new HeroView(this);
+        heroLayer.addView(hero, new FrameLayout.LayoutParams(-1, -1));
         root.addView(heroLayer, new FrameLayout.LayoutParams(-1, -1));
 
         buildTopBar(root);
@@ -591,11 +593,7 @@ public class ViewerActivity extends BaseActivity {
     // ------------------------------------------------------------------ zoom transition
 
     private void positionHero(RectF r) {
-        heroLp.width = Math.max(1, Math.round(r.width()));
-        heroLp.height = Math.max(1, Math.round(r.height()));
-        heroLp.leftMargin = Math.round(r.left);
-        heroLp.topMargin = Math.round(r.top);
-        hero.setLayoutParams(heroLp);
+        hero.setRect(r);
     }
 
     private static RectF lerp(RectF a, RectF b, float t) {
@@ -611,10 +609,14 @@ public class ViewerActivity extends BaseActivity {
 
     /** Where the current picture sits when fitted between the bars, in root coordinates. */
     private RectF fitRect(Media m) {
+        return fitRect(m.w, m.h);
+    }
+
+    private RectF fitRect(int mw, int mh) {
         float w = rootView.getWidth(), top = insetTop(), h = rootView.getHeight() - insetTop() - insetBottom();
-        if (m.w <= 0 || m.h <= 0 || w <= 0 || h <= 0) return new RectF(0, top, w, top + h);
-        float s = Math.min(w / m.w, h / m.h);
-        float iw = m.w * s, ih = m.h * s;
+        if (mw <= 0 || mh <= 0 || w <= 0 || h <= 0) return new RectF(0, top, w, top + h);
+        float s = Math.min(w / mw, h / mh);
+        float iw = mw * s, ih = mh * s;
         float l = (w - iw) / 2f, t = top + (h - ih) / 2f;
         return new RectF(l, t, l + iw, t + ih);
     }
@@ -622,31 +624,79 @@ public class ViewerActivity extends BaseActivity {
     private void startOpen(Rect fromScreen) {
         if (isFinishing() || isDestroyed()) return;
         final RectF a = toRoot(fromScreen);
-        final RectF b = fitRect(cur());
-        Thumbs.load(hero, cur(), heroPx > 0 ? heroPx : 320);
+        final Media m = cur();
+        heroFull = false;
+        hero.setImage(null);
         positionHero(a);
         heroLayer.setVisibility(View.VISIBLE);
-        ValueAnimator va = ValueAnimator.ofFloat(0f, 1f);
-        va.setDuration(380);
-        va.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
-        va.addUpdateListener(x -> {
-            float t = (float) x.getAnimatedValue();
-            positionHero(lerp(a, b, t));
-            openP = Math.min(1f, t * 1.4f);
-            barsP = Math.max(0f, Math.min(1f, (t - 0.4f) / 0.6f));
-            applyChrome();
-        });
-        va.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                openP = 1f;
-                barsP = 1f;
-                opening = false;
+        final boolean[] started = {false};
+        final Runnable[] go = new Runnable[1];
+        // 1) the tile picture (memory cache hit, same options as the grid) so the first frame is exactly the tile
+        Glide.with(this).asBitmap().load(m.uri).override(heroPx > 0 ? heroPx : 320, heroPx > 0 ? heroPx : 320).centerCrop()
+                .format(com.bumptech.glide.load.DecodeFormat.PREFER_RGB_565)
+                .signature(new ObjectKey(m.modified + ":" + m.size))
+                .into(new CustomTarget<Bitmap>() {
+                    @Override
+                    public void onResourceReady(Bitmap bmp, Transition<? super Bitmap> t) {
+                        if (!heroFull && !isDestroyed()) {
+                            hero.setImage(new BitmapDrawable(getResources(), bmp));
+                            positionHero(a);
+                        }
+                    }
+
+                    @Override
+                    public void onLoadCleared(Drawable placeholder) {
+                    }
+                });
+        // 2) the whole picture at its own proportions: the transition ends on it, so nothing is ever cut off
+        Glide.with(this).asBitmap().load(m.uri).override(1280, 1280).downsample(DownsampleStrategy.AT_MOST)
+                .signature(new ObjectKey(m.modified + ":" + m.size))
+                .into(new CustomTarget<Bitmap>() {
+                    @Override
+                    public void onResourceReady(Bitmap bmp, Transition<? super Bitmap> t) {
+                        if (isDestroyed()) return;
+                        heroFull = true;
+                        hero.setImage(new BitmapDrawable(getResources(), bmp));
+                        if (!started[0] && go[0] != null) {
+                            ui.removeCallbacks(go[0]);
+                            go[0].run();
+                        } else {
+                            positionHero(a);
+                        }
+                    }
+
+                    @Override
+                    public void onLoadCleared(Drawable placeholder) {
+                    }
+                });
+        go[0] = () -> {
+            if (started[0] || isFinishing() || isDestroyed()) return;
+            started[0] = true;
+            final RectF b = heroFull && hero.imageWidth() > 0 ? fitRect(hero.imageWidth(), hero.imageHeight()) : fitRect(m);
+            final ValueAnimator va = ValueAnimator.ofFloat(0f, 1f);
+            va.setDuration(360);
+            va.setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f));
+            va.addUpdateListener(x -> {
+                float t = (float) x.getAnimatedValue();
+                positionHero(lerp(a, b, t));
+                openP = Math.min(1f, t * 1.4f);
+                barsP = Math.max(0f, Math.min(1f, (t - 0.4f) / 0.6f));
                 applyChrome();
-                awaitPage(0);
-            }
-        });
-        va.start();
+            });
+            va.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    openP = 1f;
+                    barsP = 1f;
+                    opening = false;
+                    applyChrome();
+                    awaitPage(0);
+                }
+            });
+            va.start();
+        };
+        // wait a moment for the whole picture; after that go with the tile picture and swap when it arrives
+        ui.postDelayed(go[0], 180);
     }
 
     /** Waits (briefly) until the pager page has a picture, then crossfades the transition picture away. */
@@ -712,7 +762,7 @@ public class ViewerActivity extends BaseActivity {
         final RectF a = toRoot(new Rect(Math.round(start.left), Math.round(start.top), Math.round(start.right), Math.round(start.bottom)));
         final RectF b = toRoot(tile);
         Drawable.ConstantState cs = d.getConstantState();
-        hero.setImageDrawable(cs != null ? cs.newDrawable(getResources()) : d);
+        hero.setImage(cs != null ? cs.newDrawable(getResources()) : d);
         hero.setAlpha(1f);
         positionHero(a);
         heroLayer.setVisibility(View.VISIBLE);
@@ -1330,7 +1380,9 @@ public class ViewerActivity extends BaseActivity {
                         .override(PAGE_PX, PAGE_PX)
                         .downsample(DownsampleStrategy.AT_MOST)
                         .signature(new ObjectKey(m.modified + ":" + m.size))
-                        .thumbnail(0.2f)
+                        .thumbnail(Glide.with(h.itemView).load(m.uri).override(384, 384)
+                                .downsample(DownsampleStrategy.AT_MOST)
+                                .signature(new ObjectKey(m.modified + ":" + m.size)))
                         .into(h.photo);
             }
         }

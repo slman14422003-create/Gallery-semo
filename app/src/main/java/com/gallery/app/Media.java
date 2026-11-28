@@ -20,8 +20,17 @@ public final class Media {
     public int w, h;
     public int orientation; // degrees (images)
 
+    private String keyCache;
+    private long keyId = Long.MIN_VALUE;
+    private boolean keyVideo;
+
     public String key() {
-        return (video ? "v" : "i") + id;
+        if (keyCache == null || keyId != id || keyVideo != video) {
+            keyId = id;
+            keyVideo = video;
+            keyCache = (video ? "v" : "i") + id;
+        }
+        return keyCache;
     }
 
     /** Stable key for the saved playback position (files opened from other apps have no MediaStore id). */

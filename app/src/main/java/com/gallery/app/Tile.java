@@ -14,74 +14,109 @@ import android.widget.TextView;
 /** One square thumbnail in the grid: picture, video / GIF badge, favourite mark and selection state. */
 final class Tile extends FrameLayout {
     final ImageView thumb;
-    private final LinearLayout videoBadge;
-    private final TextView durText;
-    private final TextView gifBadge;
-    private final ImageView favMark;
-    private final View scrim;
-    private final ImageView check;
+    // badges, scrim and check are built the first time a tile needs them: most tiles never do, and a grid
+    // holds hundreds of tiles, so this keeps the view tree (and the scroll cost) small
+    private LinearLayout videoBadge;
+    private TextView durText;
+    private TextView gifBadge;
+    private ImageView favMark;
+    private View scrim;
+    private ImageView check;
 
     Tile(Context c) {
         super(c);
         // iOS Photos grid: square, edge-to-edge, no rounded corners
         setWillNotDraw(true);
-
         thumb = new ImageView(c);
         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
         addView(thumb, new LayoutParams(-1, -1));
-
-        scrim = new View(c);
-        scrim.setBackgroundColor(0x33000000);
-        scrim.setVisibility(GONE);
-        addView(scrim, new LayoutParams(-1, -1));
-
-        videoBadge = new LinearLayout(c);
-        videoBadge.setOrientation(LinearLayout.HORIZONTAL);
-        videoBadge.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(Ui.dp(c, 20));
-        g.setColor(0x99000000);
-        videoBadge.setBackground(g);
-        videoBadge.setPadding(Ui.dp(c, 6), Ui.dp(c, 2), Ui.dp(c, 7), Ui.dp(c, 2));
-        ImageView pi = new ImageView(c);
-        pi.setImageResource(R.drawable.ic_play_fill);
-        pi.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-        videoBadge.addView(pi, new LinearLayout.LayoutParams(Ui.dp(c, 13), Ui.dp(c, 13)));
-        durText = new TextView(c);
-        durText.setTextColor(0xFFFFFFFF);
-        durText.setTextSize(11);
-        durText.setTypeface(Typeface.DEFAULT_BOLD);
-        durText.setPadding(Ui.dp(c, 3), 0, 0, 0);
-        videoBadge.addView(durText);
-        LayoutParams vp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        vp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
-        addView(videoBadge, vp);
-
-        gifBadge = new TextView(c);
-        gifBadge.setText("GIF");
-        gifBadge.setTextColor(0xFFFFFFFF);
-        gifBadge.setTextSize(10);
-        gifBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        gifBadge.setBackground(g.getConstantState().newDrawable());
-        gifBadge.setPadding(Ui.dp(c, 6), Ui.dp(c, 2), Ui.dp(c, 6), Ui.dp(c, 2));
-        LayoutParams gp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        gp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
-        addView(gifBadge, gp);
-
-        favMark = new ImageView(c);
-        favMark.setImageResource(R.drawable.ic_heart_fill);
-        favMark.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-        LayoutParams fp = new LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16), Gravity.BOTTOM | Gravity.START);
-        fp.setMargins(Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7));
-        addView(favMark, fp);
-
-        check = new ImageView(c);
-        int p = Ui.dp(c, 3);
-        check.setPadding(p, p, p, p);
-        LayoutParams cp = new LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24), Gravity.BOTTOM | Gravity.END);
-        cp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
-        addView(check, cp);
         setClickable(true);
+    }
+
+    private GradientDrawable badgeBg() {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(Ui.dp(getContext(), 20));
+        g.setColor(0x99000000);
+        return g;
+    }
+
+    private View scrim() {
+        if (scrim == null) {
+            scrim = new View(getContext());
+            scrim.setBackgroundColor(0x33000000);
+            scrim.setVisibility(GONE);
+            addView(scrim, indexOfChild(thumb) + 1, new LayoutParams(-1, -1));
+        }
+        return scrim;
+    }
+
+    private LinearLayout videoBadge() {
+        if (videoBadge == null) {
+            Context c = getContext();
+            videoBadge = new LinearLayout(c);
+            videoBadge.setOrientation(LinearLayout.HORIZONTAL);
+            videoBadge.setGravity(Gravity.CENTER_VERTICAL);
+            videoBadge.setBackground(badgeBg());
+            videoBadge.setPadding(Ui.dp(c, 6), Ui.dp(c, 2), Ui.dp(c, 7), Ui.dp(c, 2));
+            ImageView pi = new ImageView(c);
+            pi.setImageResource(R.drawable.ic_play_fill);
+            pi.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+            videoBadge.addView(pi, new LinearLayout.LayoutParams(Ui.dp(c, 13), Ui.dp(c, 13)));
+            durText = new TextView(c);
+            durText.setTextColor(0xFFFFFFFF);
+            durText.setTextSize(11);
+            durText.setTypeface(Typeface.DEFAULT_BOLD);
+            durText.setPadding(Ui.dp(c, 3), 0, 0, 0);
+            videoBadge.addView(durText);
+            LayoutParams vp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            vp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
+            addView(videoBadge, vp);
+        }
+        return videoBadge;
+    }
+
+    private TextView gifBadge() {
+        if (gifBadge == null) {
+            Context c = getContext();
+            gifBadge = new TextView(c);
+            gifBadge.setText("GIF");
+            gifBadge.setTextColor(0xFFFFFFFF);
+            gifBadge.setTextSize(10);
+            gifBadge.setTypeface(Typeface.DEFAULT_BOLD);
+            gifBadge.setBackground(badgeBg());
+            gifBadge.setPadding(Ui.dp(c, 6), Ui.dp(c, 2), Ui.dp(c, 6), Ui.dp(c, 2));
+            LayoutParams gp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            gp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
+            addView(gifBadge, gp);
+        }
+        return gifBadge;
+    }
+
+    private ImageView favMark() {
+        if (favMark == null) {
+            Context c = getContext();
+            favMark = new ImageView(c);
+            favMark.setImageResource(R.drawable.ic_heart_fill);
+            favMark.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
+            LayoutParams fp = new LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16), Gravity.BOTTOM | Gravity.START);
+            fp.setMargins(Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7));
+            addView(favMark, fp);
+        }
+        return favMark;
+    }
+
+    private ImageView check() {
+        if (check == null) {
+            Context c = getContext();
+            check = new ImageView(c);
+            int p = Ui.dp(c, 3);
+            check.setPadding(p, p, p, p);
+            LayoutParams cp = new LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24), Gravity.BOTTOM | Gravity.END);
+            cp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
+            check.setVisibility(GONE);
+            addView(check, cp);
+        }
+        return check;
     }
 
     @Override
@@ -90,10 +125,16 @@ final class Tile extends FrameLayout {
     }
 
     void bind(Media m, int px, boolean fav) {
-        durText.setText(m.video ? Fmt.dur(m.duration) : "");
-        videoBadge.setVisibility(m.video ? VISIBLE : GONE);
-        gifBadge.setVisibility(!m.video && m.isGif() ? VISIBLE : GONE);
-        favMark.setVisibility(fav ? VISIBLE : GONE);
+        if (m.video) {
+            videoBadge().setVisibility(VISIBLE);
+            durText.setText(Fmt.dur(m.duration));
+        } else if (videoBadge != null) {
+            videoBadge.setVisibility(GONE);
+        }
+        boolean gif = !m.video && m.isGif();
+        if (gif) gifBadge().setVisibility(VISIBLE);
+        else if (gifBadge != null) gifBadge.setVisibility(GONE);
+        setFav(fav);
         Thumbs.load(thumb, m, px);
         setContentDescription(m.name);
     }
@@ -108,6 +149,13 @@ final class Tile extends FrameLayout {
      */
     void setSelection(boolean selecting, boolean selected, boolean animate) {
         Context c = getContext();
+        if (!selecting && check == null && scrim == null) {
+            lastSelecting = false;
+            lastSelected = false;
+            return;
+        }
+        final ImageView check = check();
+        final View scrim = scrim();
         if (ringBg == null) {
             ringBg = new GradientDrawable();
             ringBg.setShape(GradientDrawable.OVAL);
@@ -171,6 +219,7 @@ final class Tile extends FrameLayout {
     }
 
     void setFav(boolean fav) {
-        favMark.setVisibility(fav ? VISIBLE : GONE);
+        if (fav) favMark().setVisibility(VISIBLE);
+        else if (favMark != null) favMark.setVisibility(GONE);
     }
 }

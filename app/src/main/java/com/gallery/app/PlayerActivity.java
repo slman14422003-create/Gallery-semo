@@ -160,6 +160,7 @@ public class PlayerActivity extends BaseActivity {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         g.setColor(color);
+        g.setStroke(Math.max(1, Ui.dp(this, 1) / 2), 0x33FFFFFF);
         b.setBackground(g);
         b.setContentDescription(getString(desc));
         Ui.press(this, b);
@@ -241,48 +242,42 @@ public class PlayerActivity extends BaseActivity {
         topBar.addView(moreTop, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         controls.addView(topBar, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
-        // centre: previous / back 10 / forward 10 / next (play lives in the bottom capsule)
+        // centre: previous / back 10 / PLAY / forward 10 / next, so the thumb never has to reach the screen edge
         centerBar = new LinearLayout(this);
         centerBar.setOrientation(LinearLayout.HORIZONTAL);
         centerBar.setGravity(Gravity.CENTER);
         centerBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        ImageButton prev = glass(R.drawable.ic_skip_prev, R.string.prev, 0x55000000);
-        ImageButton rew = glass(R.drawable.ic_rewind, R.string.back10, 0x55000000);
-        ImageButton fwd = glass(R.drawable.ic_forward, R.string.fwd10, 0x55000000);
-        ImageButton next = glass(R.drawable.ic_skip_next, R.string.next, 0x55000000);
+        ImageButton prev = glass(R.drawable.ic_skip_prev, R.string.prev, 0x66000000);
+        ImageButton rew = glass(R.drawable.ic_rewind, R.string.back10, 0x66000000);
+        ImageButton fwd = glass(R.drawable.ic_forward, R.string.fwd10, 0x66000000);
+        ImageButton next = glass(R.drawable.ic_skip_next, R.string.next, 0x66000000);
+        playBtn = glass(R.drawable.ic_play_fill, R.string.play, 0x99000000);
+        int pp = Ui.dp(this, 24);
+        playBtn.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        playBtn.setPadding(pp, pp, pp, pp);
         prev.setOnClickListener(v -> step(-1));
         next.setOnClickListener(v -> step(1));
         rew.setOnClickListener(v -> skip(-10_000));
         fwd.setOnClickListener(v -> skip(10_000));
-        int[] sizes = {46, 56, 56, 46};
-        ImageButton[] tb = {prev, rew, fwd, next};
+        playBtn.setOnClickListener(v -> togglePlay());
+        int[] sizes = {44, 54, 80, 54, 44};
+        ImageButton[] tb = {prev, rew, playBtn, fwd, next};
         for (int i = 0; i < tb.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, sizes[i]), Ui.dp(this, sizes[i]));
-            lp.setMargins(Ui.dp(this, 9), 0, Ui.dp(this, 9), 0);
+            lp.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
             centerBar.addView(tb[i], lp);
         }
         controls.addView(centerBar, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
-        // bottom: a capsule (play, seek bar, subtitles, audio) with the tool row under it, like the iOS video controls
+        // bottom: one glass panel, seek bar with the times on top and the tools in a single evenly spaced row
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout cap = new LinearLayout(this);
-        cap.setGravity(Gravity.CENTER_VERTICAL);
-        cap.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        cap.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-        GradientDrawable cg = new GradientDrawable();
-        cg.setCornerRadius(Ui.dp(this, 32));
-        cg.setColor(0x88000000);
-        cg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), 0x33FFFFFF);
-        cap.setBackground(cg);
-        playBtn = new ImageButton(this);
-        playBtn.setImageResource(R.drawable.ic_play_fill);
-        playBtn.setImageTintList(ColorStateList.valueOf(Color.WHITE));
-        playBtn.setScaleType(ImageView.ScaleType.CENTER);
-        playBtn.setBackground(null);
-        playBtn.setContentDescription(getString(R.string.play));
-        Ui.press(this, playBtn);
-        playBtn.setOnClickListener(v -> togglePlay());
+        bottomBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 8));
+        GradientDrawable pg = new GradientDrawable();
+        pg.setCornerRadius(Ui.dp(this, 30));
+        pg.setColor(0x99000000);
+        pg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), 0x33FFFFFF);
+        bottomBar.setBackground(pg);
         curTv = timeText();
         durTv = timeText();
         seek = new SeekBar(this);
@@ -310,30 +305,25 @@ public class PlayerActivity extends BaseActivity {
                 scheduleHide();
             }
         });
-        cap.addView(playBtn, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
-        cap.addView(curTv);
-        cap.addView(seek, new LinearLayout.LayoutParams(0, Ui.dp(this, 36), 1f));
-        cap.addView(durTv);
-        cap.addView(toolIconFlat(R.drawable.ic_subtitle, R.string.t_subs, this::pickSubs), new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 46)));
-        cap.addView(toolIconFlat(R.drawable.ic_music, R.string.t_audio, this::pickAudio), new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 46)));
-        bottomBar.addView(cap, new LinearLayout.LayoutParams(-1, Ui.dp(this, 58)));
+        LinearLayout seekRow = new LinearLayout(this);
+        seekRow.setGravity(Gravity.CENTER_VERTICAL);
+        seekRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        seekRow.addView(curTv);
+        seekRow.addView(seek, new LinearLayout.LayoutParams(0, Ui.dp(this, 36), 1f));
+        seekRow.addView(durTv);
+        bottomBar.addView(seekRow, new LinearLayout.LayoutParams(-1, -2));
+
+        View divider = new View(this);
+        divider.setBackgroundColor(0x1FFFFFFF);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
+        dlp.setMargins(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2));
+        bottomBar.addView(divider, dlp);
 
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setGravity(Gravity.CENTER_VERTICAL);
         tools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        ImageButton lockBtn = glass(R.drawable.ic_lock, R.string.t_lock, 0x88000000);
-        lockBtn.setOnClickListener(v -> setLocked(true));
-        tools.addView(lockBtn, new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
-        tools.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        LinearLayout mid = new LinearLayout(this);
-        mid.setGravity(Gravity.CENTER_VERTICAL);
-        mid.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-        GradientDrawable mg = new GradientDrawable();
-        mg.setCornerRadius(Ui.dp(this, 30));
-        mg.setColor(0x88000000);
-        mg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), 0x33FFFFFF);
-        mid.setBackground(mg);
+        tools.addView(toolIconFlat(R.drawable.ic_lock, R.string.t_lock, v -> setLocked(true)), toolLp());
         speedBtn = new TextView(this);
         speedBtn.setText("1×");
         speedBtn.setTextColor(Color.WHITE);
@@ -343,19 +333,15 @@ public class PlayerActivity extends BaseActivity {
         speedBtn.setContentDescription(getString(R.string.t_speed));
         Ui.press(this, speedBtn);
         speedBtn.setOnClickListener(this::pickSpeed);
-        mid.addView(speedBtn, new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
-        mid.addView(toolIconFlat(R.drawable.ic_aspect, R.string.t_aspect, v -> cycleAspect()), new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
-        mid.addView(toolIconFlat(R.drawable.ic_rotate, R.string.t_rotate, v -> cycleOrientation()), new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
-        tools.addView(mid, new LinearLayout.LayoutParams(-2, Ui.dp(this, 54)));
-        tools.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        ImageButton shareBtn = glass(R.drawable.ic_share, R.string.share, 0x88000000);
-        shareBtn.setOnClickListener(v -> {
+        tools.addView(speedBtn, toolLp());
+        tools.addView(toolIconFlat(R.drawable.ic_aspect, R.string.t_aspect, v -> cycleAspect()), toolLp());
+        tools.addView(toolIconFlat(R.drawable.ic_rotate, R.string.t_rotate, v -> cycleOrientation()), toolLp());
+        tools.addView(toolIconFlat(R.drawable.ic_subtitle, R.string.t_subs, this::pickSubs), toolLp());
+        tools.addView(toolIconFlat(R.drawable.ic_music, R.string.t_audio, this::pickAudio), toolLp());
+        tools.addView(toolIconFlat(R.drawable.ic_share, R.string.share, v -> {
             if (!playlist.isEmpty()) Actions.share(this, java.util.Collections.singletonList(playlist.get(idx)));
-        });
-        tools.addView(shareBtn, new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
-        LinearLayout.LayoutParams toolsLp = new LinearLayout.LayoutParams(-1, -2);
-        toolsLp.topMargin = Ui.dp(this, 10);
-        bottomBar.addView(tools, toolsLp);
+        }), toolLp());
+        bottomBar.addView(tools, new LinearLayout.LayoutParams(-1, Ui.dp(this, 46)));
         controls.addView(bottomBar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         hud = new TextView(this);
@@ -403,9 +389,10 @@ public class PlayerActivity extends BaseActivity {
     private TextView timeText() {
         TextView t = new TextView(this);
         t.setTextColor(Color.WHITE);
-        t.setTextSize(12.5f);
+        t.setTextSize(12f);
+        t.setAlpha(0.9f);
         t.setText("0:00");
-        t.setMinWidth(Ui.dp(this, 46));
+        t.setMinWidth(Ui.dp(this, 44));
         t.setGravity(Gravity.CENTER);
         return t;
     }
