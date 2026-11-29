@@ -88,3 +88,9 @@ Task: smart search + subject sticker + blur / smoothness round
 - Blur: Glass radius 16 -> 9, no window blur behind alerts (Dlg), live blur never used on low-RAM devices (Perf.blur).
 - Smoothness: Glide requests paused while the grid flings and resumed on idle / drag; search no longer builds a SimpleDateFormat per item.
 - Checked with a real javac without the Android jar: no errors other than missing Android classes. Still not built on a device.
+
+Task: Settings > Downloads and engines
+- Downloads (rules: dl_auto, dl_wifi, seg_ready; allowed() = auto && (!wifiOnly || unmetered); needs ACCESS_NETWORK_STATE) and DownloadsActivity (registered with PushTheme, opened from a row under Live Text in Settings).
+- Screen: rules toggles; Live Text data (install from the APK copy, or download; delete); translation languages (list from RemoteModelManager, add with a language list, delete); subject cut-out model (download = one warm-up run, Google Play services owns the file); thumbnail cache + temporary files with sizes and clear.
+- Enforced in Ocr.run (auto mode falls back to ML Kit, forced Tesseract shows dl_blocked), TranslateSheet (Wi-Fi condition, no download when automatic is off and a model is missing) and StickerLift.cut (ML Kit only when the model is ready or downloads are allowed; otherwise the edge fallback).
+- Not compiled here: check on CI and on a device.

@@ -4,6 +4,7 @@
 
     <!-- in-app updates from GitHub releases -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- photos and videos: Android 13+ (and 14 "selected photos"), older versions use the storage permission -->
@@ -98,6 +99,8 @@
         <activity android:name=".VideoEditorActivity" android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
         <activity android:name=".SettingsActivity" android:exported="false"
+            android:theme="@style/PushTheme" />
+        <activity android:name=".DownloadsActivity" android:exported="false"
             android:theme="@style/PushTheme" />
         <activity android:name=".UpdateActivity" android:exported="false"
             android:theme="@style/PushTheme" />

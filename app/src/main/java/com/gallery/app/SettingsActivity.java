@@ -159,6 +159,11 @@ public class SettingsActivity extends BaseActivity {
         content.addView(Ui.rowView(this, content, new Row(R.drawable.ic_text, false,
                 getString(R.string.ocr_engine), ocrEngineName(), false, true).tint(INDIGO), this::pickOcr));
         content.addView(Ui.footer(this, getString(R.string.set_live_note)));
+        content.addView(Ui.rowView(this, content, new Row(R.drawable.ic_download, false,
+                getString(R.string.set_downloads), getString(Downloads.auto(this)
+                ? (Downloads.wifiOnly(this) ? R.string.set_dl_wifi : R.string.set_dl_auto) : R.string.set_dl_manual), false, true).tint(BLUE),
+                v -> startActivity(new Intent(this, DownloadsActivity.class))));
+        content.addView(Ui.footer(this, getString(R.string.set_downloads_note)));
 
         // player
         content.addView(Ui.sectionTitle(this, getString(R.string.set_player)));

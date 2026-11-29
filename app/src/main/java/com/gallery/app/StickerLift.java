@@ -64,10 +64,14 @@ final class StickerLift {
     static Result cut(Context c, Uri uri) throws Exception {
         Bitmap src = MediaSaver.load(c, uri, 1280);
         Bitmap fg = null;
-        try {
-            fg = mlKit(src);
-        } catch (Throwable ignored) {
-            fg = null;                                    // module not downloaded yet / no Play services
+        // the model is fetched by Google Play services the first time: only when downloads are allowed (or it is already there)
+        if (Downloads.segReady(c) || Downloads.allowed(c)) {
+            try {
+                fg = mlKit(src);
+                if (fg != null) Downloads.setSegReady(c, true);
+            } catch (Throwable ignored) {
+                fg = null;                                // module not downloaded yet / no Play services
+            }
         }
         Rect b = fg == null ? null : alphaBounds(fg);
         if (b == null || !plausible(b, fg)) {
@@ -79,6 +83,13 @@ final class StickerLift {
         r.full = fg;
         r.bounds = b;
         return r;
+    }
+
+    /** Runs the segmenter once on a tiny picture so Google Play services downloads its model. Blocking. */
+    static void warmUp(Context c) throws Exception {
+        Bitmap b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
+        new Canvas(b).drawColor(0xFF808080);
+        mlKit(b);
     }
 
     private static boolean plausible(Rect b, Bitmap bmp) {

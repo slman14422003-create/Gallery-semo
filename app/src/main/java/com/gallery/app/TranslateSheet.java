@@ -161,7 +161,7 @@ final class TranslateSheet {
             }
             final Translator tr = Translation.getClient(new TranslatorOptions.Builder()
                     .setSourceLanguage(s).setTargetLanguage(t).build());
-            tr.downloadModelIfNeeded()
+            downloadIfAllowed(tr, s, t)
                     .addOnSuccessListener(v -> tr.translate(text)
                             .addOnSuccessListener(out -> {
                                 if (my == gen) finish(out);
@@ -171,9 +171,26 @@ final class TranslateSheet {
                             })
                             .addOnCompleteListener(x -> tr.close()))
                     .addOnFailureListener(e -> {
-                        if (my == gen) fail(R.string.tr_failed);
+                        if (my == gen) fail(e instanceof IllegalStateException ? R.string.dl_blocked : R.string.tr_failed);
                         tr.close();
                     });
+        });
+    }
+
+    /** Fetches the two language models only when the Downloads settings allow it (Wi-Fi only / no automatic downloads). */
+    private com.google.android.gms.tasks.Task<Void> downloadIfAllowed(final Translator tr, String s, String t) {
+        final com.google.mlkit.common.model.DownloadConditions.Builder cb = new com.google.mlkit.common.model.DownloadConditions.Builder();
+        if (Downloads.wifiOnly(a)) cb.requireWifi();
+        final com.google.mlkit.common.model.DownloadConditions cond = cb.build();
+        if (Downloads.auto(a)) return tr.downloadModelIfNeeded(cond);
+        com.google.mlkit.common.model.RemoteModelManager mm = com.google.mlkit.common.model.RemoteModelManager.getInstance();
+        com.google.android.gms.tasks.Task<Boolean> t1 = mm.isModelDownloaded(new com.google.mlkit.nl.translate.TranslateRemoteModel.Builder(s).build());
+        com.google.android.gms.tasks.Task<Boolean> t2 = mm.isModelDownloaded(new com.google.mlkit.nl.translate.TranslateRemoteModel.Builder(t).build());
+        return com.google.android.gms.tasks.Tasks.whenAllSuccess(t1, t2).continueWithTask(res -> {
+            java.util.List<Object> r = res.getResult();
+            boolean ok = Boolean.TRUE.equals(r.get(0)) && Boolean.TRUE.equals(r.get(1));
+            if (ok) return tr.downloadModelIfNeeded(cond);
+            return com.google.android.gms.tasks.Tasks.<Void>forException(new IllegalStateException("downloads off"));
         });
     }
 

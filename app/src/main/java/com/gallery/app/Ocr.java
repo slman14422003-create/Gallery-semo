@@ -77,6 +77,13 @@ final class Ocr {
                 TessEngine.installBundled(app);                       // offline: the Arabic/English data is inside the APK
                 boolean useTess = TESS.equals(mode) || (auto && (Lang.isAr() || TessEngine.ready(app)));
                 final boolean useMl = MLKIT.equals(mode) || auto;
+                if (useTess && !TessEngine.ready(app) && !Downloads.allowed(app)) {
+                    if (!auto) {
+                        MAIN.post(() -> cb.onError(R.string.dl_blocked));
+                        return;
+                    }
+                    useTess = false;                                  // downloads are switched off: use ML Kit only
+                }
                 if (useTess && !TessEngine.ready(app)) {
                     MAIN.post(() -> cb.onDownload(0));
                     final int[] last = {-1};
