@@ -426,8 +426,8 @@
     <string name="dl_seg_sec">فصل العنصر (ملصق)</string>
     <string name="dl_seg_name">نموذج فصل العنصر</string>
     <string name="dl_seg_ready">جاهز</string>
-    <string name="dl_seg_missing">لم يُنزَّل بعد · اضغط للتنزيل</string>
-    <string name="dl_seg_note">تديره خدمات Google Play، فلا يمكن حذفه من هنا. بدونه تعمل الميزة بطريقة أبسط تناسب الخلفيات الواضحة.</string>
+    <string name="dl_seg_missing">لم يُثبَّت بعد · اضغط للتثبيت</string>
+    <string name="dl_seg_note">النموذج (حوالي 4.5 م.ب) ينزّله التطبيق ويثبّته بنفسه دون خدمات Google Play، ويمكن حذفه من هنا. بدونه تعمل الميزة بطريقة أبسط تناسب الخلفيات الواضحة.</string>
     <string name="dl_cache_sec">المساحة المستخدمة</string>
     <string name="dl_cache_thumbs">ذاكرة المصغّرات</string>
     <string name="dl_cache_temp">ملفات مؤقتة (ملصقات، تحديث)</string>
@@ -440,7 +440,6 @@
     <string name="dl_failed">فشل التنزيل</string>
     <string name="dl_removed">تم الحذف</string>
     <string name="dl_blocked">التنزيل متوقف حسب إعدادات التنزيلات</string>
-    <string name="dl_seg_busy">جارٍ التنزيل… قد يستغرق بضع دقائق</string>
-    <string name="dl_seg_slow_msg">ما زال النموذج لم يكتمل تنزيله عبر خدمات Google Play. اترك الاتصال شغّالًا وجرّب مرة أخرى بعد قليل.</string>
-    <string name="dl_seg_fail_msg">تعذّر تنزيل النموذج. يتطلب خدمات Google Play محدّثة واتصالًا بالإنترنت ومساحة كافية. حدّث خدمات Google Play من المتجر ثم جرّب من جديد.</string>
+    <string name="dl_seg_busy">جارٍ التنزيل والتثبيت…</string>
+    <string name="dl_seg_fail_msg">تعذّر تنزيل النموذج. تأكد من الاتصال بالإنترنت ومن المساحة الكافية ثم جرّب من جديد.</string>
 </resources>

@@ -169,8 +169,9 @@ public class DownloadsActivity extends BaseActivity {
         content.addView(Ui.sectionTitle(this, getString(R.string.dl_seg_sec)));
         boolean seg = Downloads.segReady(this);
         content.addView(Ui.rowView(this, content, new Row(R.drawable.ic_image, false, getString(R.string.dl_seg_name),
-                getString(seg ? R.string.dl_seg_ready : segBusy ? R.string.dl_seg_busy : R.string.dl_seg_missing), false, !seg && !segBusy).tint(PURPLE),
-                seg || segBusy ? null : v -> downloadSegmentation()));
+                seg ? getString(R.string.dl_installed, Downloads.fmt(Downloads.size(SegModel.root(this))))
+                        : getString(segBusy ? R.string.dl_seg_busy : R.string.dl_seg_missing), false, !segBusy).tint(PURPLE),
+                segBusy ? null : this::segMenu));
         content.addView(Ui.footer(this, getString(R.string.dl_seg_note)));
 
         // space used
@@ -269,33 +270,53 @@ public class DownloadsActivity extends BaseActivity {
 
     // ---- subject cut-out model
 
+    private void segMenu(View anchor) {
+        List<PullDown.Row> rows = new ArrayList<>();
+        if (SegModel.ready(this)) {
+            rows.add(PullDown.danger(getString(R.string.delete), R.drawable.ic_delete, () -> {
+                Downloads.delete(SegModel.root(this));
+                toast(R.string.dl_removed);
+                render();
+            }));
+        } else {
+            rows.add(PullDown.action(getString(R.string.dl_install), R.drawable.ic_download, this::downloadSegmentation));
+        }
+        PullDown.show(this, anchor, rows);
+    }
+
     private void downloadSegmentation() {
         if (working || segBusy) return;
-        if (Downloads.wifiOnly(this) && Downloads.metered(this)) {
-            toast(R.string.dl_blocked);
-            return;
-        }
+        final android.content.Context app = getApplicationContext();
         segBusy = true;
         render();
-        final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             Throwable err = null;
-            try {
-                StickerLift.warmUp(app);
-            } catch (Throwable t) {
-                err = t;
+            boolean ok = SegModel.installBundled(app);            // shipped inside the APK: no network
+            if (!ok) {
+                if (Downloads.wifiOnly(app) && Downloads.metered(app)) {
+                    err = new java.io.IOException("blocked");
+                } else {
+                    try {
+                        SegModel.download(app, null);             // the app downloads and installs it by itself
+                        ok = SegModel.ready(app);
+                        if (!ok) err = new java.io.IOException("bad file");
+                    } catch (Throwable t) {
+                        err = t;
+                    }
+                }
             }
-            final Throwable fail = err;
+            final Throwable fail = ok ? null : err;
             runOnUiThread(() -> {
                 segBusy = false;
                 if (fail == null) {
-                    Downloads.setSegReady(app, true);
                     toast(R.string.dl_done);
                 } else if (!isFinishing() && !isDestroyed()) {
-                    boolean slow = StickerLift.waitingForModel(fail);
-                    String detail = fail.getClass().getSimpleName() + (fail.getMessage() == null ? "" : ": " + fail.getMessage());
-                    Dlg.result(this, false, getString(R.string.dl_failed),
-                            getString(slow ? R.string.dl_seg_slow_msg : R.string.dl_seg_fail_msg) + "\n\n" + detail);
+                    if ("blocked".equals(fail.getMessage())) {
+                        toast(R.string.dl_blocked);
+                    } else {
+                        String detail = fail.getClass().getSimpleName() + (fail.getMessage() == null ? "" : ": " + fail.getMessage());
+                        Dlg.result(this, false, getString(R.string.dl_failed), getString(R.string.dl_seg_fail_msg) + "\n\n" + detail);
+                    }
                 }
                 if (!isFinishing() && !isDestroyed()) render();
             });

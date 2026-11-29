@@ -31,23 +31,15 @@ import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation;
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter;
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions;
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayDeque;
-import java.util.concurrent.TimeUnit;
 
 /**
  * iPhone-style "lift the subject": long-press a photo, the main subject separates from its background with a soft
- * glow, and a small menu offers copy / share / save as sticker. The cut-out comes from ML Kit subject segmentation
- * (on device, through Google Play services); when that is not available a plain edge-based background removal is used,
- * which works well on photos with a clean background.
+ * glow, and a small menu offers copy / share / save as sticker. The cut-out comes from the U2-Netp model that the app
+ * downloads and installs by itself (SegModel, no Google Play services); when it is not installed a plain edge-based
+ * background removal is used, which works well on photos with a clean background.
  */
 final class StickerLift {
     private StickerLift() {
@@ -64,13 +56,12 @@ final class StickerLift {
     static Result cut(Context c, Uri uri) throws Exception {
         Bitmap src = MediaSaver.load(c, uri, 1280);
         Bitmap fg = null;
-        // the model is fetched by Google Play services the first time: only when downloads are allowed (or it is already there)
-        if (Downloads.segReady(c) || Downloads.allowed(c)) {
+        // the model ships inside the APK or is downloaded by the app itself (only when downloads are allowed)
+        if (SegModel.ready(c) || SegModel.installBundled(c) || (Downloads.allowed(c) && tryDownload(c))) {
             try {
-                fg = mlKit(src);
-                if (fg != null) Downloads.setSegReady(c, true);
+                fg = SegModel.cut(c, src);
             } catch (Throwable ignored) {
-                fg = null;                                // module not downloaded yet / no Play services
+                fg = null;
             }
         }
         Rect b = fg == null ? null : alphaBounds(fg);
@@ -85,54 +76,18 @@ final class StickerLift {
         return r;
     }
 
-    /**
-     * Runs the segmenter on a tiny picture so Google Play services downloads its model. The first calls fail with
-     * "waiting for the module to be downloaded" until it is there, so keep trying (up to 4 minutes) and only give up
-     * on an error that is not a wait. Blocking.
-     */
-    static void warmUp(Context c) throws Exception {
-        Bitmap b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-        new Canvas(b).drawColor(0xFF808080);
-        long end = android.os.SystemClock.elapsedRealtime() + 4 * 60_000L;
-        while (android.os.SystemClock.elapsedRealtime() < end) {
-            try {
-                mlKit(b);
-                return;
-            } catch (Exception e) {
-                if (!waitingForModel(e)) throw e;
-                Thread.sleep(4000);
-            }
+    private static boolean tryDownload(Context c) {
+        try {
+            SegModel.download(c, null);
+            return SegModel.ready(c);
+        } catch (Exception e) {
+            return false;
         }
-        throw new java.util.concurrent.TimeoutException("still downloading");
-    }
-
-    static boolean waitingForModel(Throwable e) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof java.util.concurrent.TimeoutException) return true;
-            if (t instanceof com.google.mlkit.common.MlKitException
-                    && ((com.google.mlkit.common.MlKitException) t).getErrorCode() == com.google.mlkit.common.MlKitException.UNAVAILABLE) return true;
-            String m = t.getMessage();
-            if (m != null) {
-                m = m.toLowerCase(java.util.Locale.ROOT);
-                if (m.contains("waiting for") || m.contains("to be downloaded") || m.contains("downloading")) return true;
-            }
-        }
-        return false;
     }
 
     private static boolean plausible(Rect b, Bitmap bmp) {
         float frac = (float) b.width() * b.height() / ((float) bmp.getWidth() * bmp.getHeight());
         return frac > 0.015f && b.width() > 24 && b.height() > 24;
-    }
-
-    private static Bitmap mlKit(Bitmap src) throws Exception {
-        SubjectSegmenter seg = SubjectSegmentation.getClient(new SubjectSegmenterOptions.Builder().enableForegroundBitmap().build());
-        try {
-            SubjectSegmentationResult r = Tasks.await(seg.process(InputImage.fromBitmap(src, 0)), 25, TimeUnit.SECONDS);
-            return r.getForegroundBitmap();
-        } finally {
-            seg.close();
-        }
     }
 
     /** Background = what touches the picture's border and looks like the border colour. */

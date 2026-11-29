@@ -65,3 +65,7 @@
 # Live Text language data is read from assets/tessdata by path, never by resource id
 # ML Kit / Play Services tasks ship their own consumer rules; only the unavoidable optional references are silenced
 -dontwarn com.google.android.gms.internal.**
+
+# ONNX Runtime (subject cut-out model) uses JNI and reflection
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

@@ -137,6 +137,31 @@ tasks.register('fetchTessdata') {
 }
 tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'fetchTessdata' }
 
+// Subject cut-out model (U2-Netp, ~4.5 MB): bundled at build time; if the build machine is offline the app downloads it itself.
+def segDir = file('src/main/assets/seg')
+tasks.register('fetchSegModel') {
+    outputs.dir(segDir)
+    doLast {
+        segDir.mkdirs()
+        def target = new File(segDir, 'u2netp.onnx')
+        if (target.exists() && target.length() == 4574861L) return
+        def part = new File(segDir, 'u2netp.part')
+        try {
+            def url = 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx'
+            logger.lifecycle("Bundling cut-out model: ${url}")
+            def conn = new URL(url).openConnection()
+            conn.connectTimeout = 20000
+            conn.readTimeout = 60000
+            conn.inputStream.withCloseable { i -> part.withOutputStream { o -> o << i } }
+            if (part.length() == 4574861L) part.renameTo(target) else part.delete()
+        } catch (Exception e) {
+            part.delete()
+            logger.warn("Could not bundle u2netp.onnx (${e.message}); the app will download it on first use instead")
+        }
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'fetchSegModel' }
+
 dependencies {
     // real-time blur for the floating bars and the viewer overlays (BlurView 4.0, vendored in /blurview)
     implementation project(':blurview')
@@ -157,7 +182,8 @@ dependencies {
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     implementation 'com.google.mlkit:translate:17.0.3'
     implementation 'com.google.mlkit:language-id:17.0.6'
-    implementation 'com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1'
+    // Subject cut-out: U2-Netp model run by ONNX Runtime; the app downloads/installs the model itself (no Google Play services)
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.19.2'
     implementation 'com.google.android.gms:play-services-tasks:18.2.0'
     implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
 

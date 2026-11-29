@@ -39,11 +39,7 @@ final class Downloads {
     }
 
     static boolean segReady(Context c) {
-        return Store.bool(c, "seg_ready", false);
-    }
-
-    static void setSegReady(Context c, boolean ready) {
-        Store.setBool(c, "seg_ready", ready);
+        return SegModel.ready(c);
     }
 
     static long size(File f) {

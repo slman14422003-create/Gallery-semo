@@ -16,3 +16,4 @@ signing/
 
 # OCR language data is downloaded into the APK by the fetchTessdata Gradle task
 /app/src/main/assets/tessdata/
+/app/src/main/assets/seg/
