@@ -38,6 +38,7 @@ public class DownloadsActivity extends BaseActivity {
     /** Translation languages on the device; null while they are being read. */
     private List<String> langs;
     private boolean working;
+    private boolean segBusy;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -168,8 +169,8 @@ public class DownloadsActivity extends BaseActivity {
         content.addView(Ui.sectionTitle(this, getString(R.string.dl_seg_sec)));
         boolean seg = Downloads.segReady(this);
         content.addView(Ui.rowView(this, content, new Row(R.drawable.ic_image, false, getString(R.string.dl_seg_name),
-                getString(seg ? R.string.dl_seg_ready : R.string.dl_seg_missing), false, !seg).tint(PURPLE),
-                seg ? null : v -> downloadSegmentation()));
+                getString(seg ? R.string.dl_seg_ready : segBusy ? R.string.dl_seg_busy : R.string.dl_seg_missing), false, !seg && !segBusy).tint(PURPLE),
+                seg || segBusy ? null : v -> downloadSegmentation()));
         content.addView(Ui.footer(this, getString(R.string.dl_seg_note)));
 
         // space used
@@ -269,27 +270,33 @@ public class DownloadsActivity extends BaseActivity {
     // ---- subject cut-out model
 
     private void downloadSegmentation() {
-        if (working) return;
+        if (working || segBusy) return;
         if (Downloads.wifiOnly(this) && Downloads.metered(this)) {
             toast(R.string.dl_blocked);
             return;
         }
-        working = true;
-        toast(R.string.dl_working);
+        segBusy = true;
+        render();
         final android.content.Context app = getApplicationContext();
         new Thread(() -> {
-            boolean ok;
+            Throwable err = null;
             try {
                 StickerLift.warmUp(app);
-                ok = true;
             } catch (Throwable t) {
-                ok = false;
+                err = t;
             }
-            final boolean done = ok;
+            final Throwable fail = err;
             runOnUiThread(() -> {
-                working = false;
-                if (done) Downloads.setSegReady(app, true);
-                toast(done ? R.string.dl_done : R.string.dl_failed);
+                segBusy = false;
+                if (fail == null) {
+                    Downloads.setSegReady(app, true);
+                    toast(R.string.dl_done);
+                } else if (!isFinishing() && !isDestroyed()) {
+                    boolean slow = StickerLift.waitingForModel(fail);
+                    String detail = fail.getClass().getSimpleName() + (fail.getMessage() == null ? "" : ": " + fail.getMessage());
+                    Dlg.result(this, false, getString(R.string.dl_failed),
+                            getString(slow ? R.string.dl_seg_slow_msg : R.string.dl_seg_fail_msg) + "\n\n" + detail);
+                }
                 if (!isFinishing() && !isDestroyed()) render();
             });
         }).start();

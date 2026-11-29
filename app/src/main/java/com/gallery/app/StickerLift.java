@@ -85,11 +85,39 @@ final class StickerLift {
         return r;
     }
 
-    /** Runs the segmenter once on a tiny picture so Google Play services downloads its model. Blocking. */
+    /**
+     * Runs the segmenter on a tiny picture so Google Play services downloads its model. The first calls fail with
+     * "waiting for the module to be downloaded" until it is there, so keep trying (up to 4 minutes) and only give up
+     * on an error that is not a wait. Blocking.
+     */
     static void warmUp(Context c) throws Exception {
         Bitmap b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
         new Canvas(b).drawColor(0xFF808080);
-        mlKit(b);
+        long end = android.os.SystemClock.elapsedRealtime() + 4 * 60_000L;
+        while (android.os.SystemClock.elapsedRealtime() < end) {
+            try {
+                mlKit(b);
+                return;
+            } catch (Exception e) {
+                if (!waitingForModel(e)) throw e;
+                Thread.sleep(4000);
+            }
+        }
+        throw new java.util.concurrent.TimeoutException("still downloading");
+    }
+
+    static boolean waitingForModel(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.util.concurrent.TimeoutException) return true;
+            if (t instanceof com.google.mlkit.common.MlKitException
+                    && ((com.google.mlkit.common.MlKitException) t).getErrorCode() == com.google.mlkit.common.MlKitException.UNAVAILABLE) return true;
+            String m = t.getMessage();
+            if (m != null) {
+                m = m.toLowerCase(java.util.Locale.ROOT);
+                if (m.contains("waiting for") || m.contains("to be downloaded") || m.contains("downloading")) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean plausible(Rect b, Bitmap bmp) {

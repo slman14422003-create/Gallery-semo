@@ -94,3 +94,7 @@ Task: Settings > Downloads and engines
 - Screen: rules toggles; Live Text data (install from the APK copy, or download; delete); translation languages (list from RemoteModelManager, add with a language list, delete); subject cut-out model (download = one warm-up run, Google Play services owns the file); thumbnail cache + temporary files with sizes and clear.
 - Enforced in Ocr.run (auto mode falls back to ML Kit, forced Tesseract shows dl_blocked), TranslateSheet (Wi-Fi condition, no download when automatic is off and a model is missing) and StickerLift.cut (ML Kit only when the model is ready or downloads are allowed; otherwise the edge fallback).
 - Not compiled here: check on CI and on a device.
+
+Fix: subject model download failed from Settings
+- Cause: the first segmenter call fails with "waiting for the module to be downloaded" while Google Play services fetches the model, and warmUp treated that as a failure. StickerLift.warmUp now retries for up to 4 minutes while the error is a wait (TimeoutException / MlKitException.UNAVAILABLE / message), gives up at once on any other error. DownloadsActivity shows "downloading" in the row and, on failure, a dialog with the real exception text.
+- Not compiled here.

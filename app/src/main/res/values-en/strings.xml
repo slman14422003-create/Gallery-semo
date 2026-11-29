@@ -435,4 +435,7 @@
     <string name="dl_failed">Download failed</string>
     <string name="dl_removed">Removed</string>
     <string name="dl_blocked">Downloads are off in the Downloads settings</string>
+    <string name="dl_seg_busy">Downloading… this can take a few minutes</string>
+    <string name="dl_seg_slow_msg">The model has not finished downloading through Google Play services. Keep the connection on and try again in a moment.</string>
+    <string name="dl_seg_fail_msg">The model could not be downloaded. It needs up-to-date Google Play services, an internet connection and free space. Update Google Play services from the store and try again.</string>
 </resources>
