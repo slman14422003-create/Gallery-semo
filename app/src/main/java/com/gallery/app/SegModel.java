@@ -37,6 +37,22 @@ final class SegModel {
     private static final long MAX_BYTES = 12L << 20;
     private static final int SIZE = 320;
 
+    private static final Object LOCK = new Object();
+    private static OrtSession session;
+
+    /** Frees the model's memory (low-memory callback, or before the model file is deleted). */
+    static void release() {
+        synchronized (LOCK) {
+            if (session != null) {
+                try {
+                    session.close();
+                } catch (Exception ignored) {
+                }
+                session = null;
+            }
+        }
+    }
+
     static File root(Context c) {
         return new File(c.getFilesDir(), "seg");
     }
@@ -166,14 +182,21 @@ final class SegModel {
         }
 
         float[] mask = new float[plane];
-        OrtEnvironment env = OrtEnvironment.getEnvironment();
-        try (OrtSession.SessionOptions opt = new OrtSession.SessionOptions()) {
-            opt.setIntraOpNumThreads(Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)));
-            try (OrtSession s = env.createSession(file(c).getAbsolutePath(), opt);
-                 OnnxTensor in = OnnxTensor.createTensor(env, FloatBuffer.wrap(data), new long[]{1, 3, SIZE, SIZE});
-                 OrtSession.Result res = s.run(Collections.singletonMap(s.getInputNames().iterator().next(), in))) {
+        synchronized (LOCK) {
+            OrtEnvironment env = OrtEnvironment.getEnvironment();
+            if (session == null) {
+                try (OrtSession.SessionOptions opt = new OrtSession.SessionOptions()) {
+                    opt.setIntraOpNumThreads(Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)));
+                    session = env.createSession(file(c).getAbsolutePath(), opt);
+                }
+            }
+            try (OnnxTensor in = OnnxTensor.createTensor(env, FloatBuffer.wrap(data), new long[]{1, 3, SIZE, SIZE});
+                 OrtSession.Result res = session.run(Collections.singletonMap(session.getInputNames().iterator().next(), in))) {
                 float[][][][] out = (float[][][][]) res.get(0).getValue();
                 for (int y = 0; y < SIZE; y++) System.arraycopy(out[0][0][y], 0, mask, y * SIZE, SIZE);
+            } catch (Exception e) {
+                release();                                           // a broken session is rebuilt next time
+                throw e;
             }
         }
 

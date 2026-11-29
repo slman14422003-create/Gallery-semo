@@ -105,11 +105,7 @@
         <activity android:name=".UpdateActivity" android:exported="false"
             android:theme="@style/PushTheme" />
 
-        <!-- only used to hand the downloaded update APK to the system installer -->
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="subject_segment" />
-
+        <!-- only used to hand the downloaded update APK / stickers to the system installer and share sheet -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

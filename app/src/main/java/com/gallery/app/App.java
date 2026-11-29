@@ -16,6 +16,12 @@ import androidx.core.view.WindowInsetsCompat;
  */
 public class App extends Application {
     @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW) SegModel.release();    // the cut-out model comes back on the next use
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
         CrashLog.install(this);

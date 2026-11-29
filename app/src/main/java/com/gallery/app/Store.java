@@ -64,6 +64,26 @@ public final class Store {
         sp(c).edit().putString("s_" + key, v).apply();
     }
 
+    /** Secret value (API keys): kept encrypted with the Android Keystore. A plain value from an older version is migrated. */
+    public static String secret(Context c, String key) {
+        String enc = sp(c).getString("x_" + key, "");
+        if (!enc.isEmpty()) return SecretStore.decrypt(enc);
+        String old = sp(c).getString("s_" + key, "");
+        if (!old.isEmpty()) {
+            setSecret(c, key, old);
+            sp(c).edit().remove("s_" + key).apply();
+        }
+        return old;
+    }
+
+    public static void setSecret(Context c, String key, String v) {
+        SharedPreferences.Editor e = sp(c).edit().remove("s_" + key);
+        String enc = SecretStore.encrypt(v);
+        if (enc.isEmpty()) e.remove("x_" + key);
+        else e.putString("x_" + key, enc);
+        e.apply();
+    }
+
     // ------------------------------------------------------------------ one-time flags
 
     public static boolean flag(Context c, String key) {

@@ -1318,7 +1318,7 @@ public class ViewerActivity extends BaseActivity {
         new Dlg(this).setTitle(R.string.ocr_vision_title).setView(box)
                 .setPositiveButton(R.string.save, (d, w) -> {
                     String k = et.getText().toString().trim();
-                    Store.setStr(this, "vision_key", k);
+                    Store.setSecret(this, "vision_key", k);
                     if (!k.isEmpty() && after != null) after.run();
                 })
                 .setNegativeButton(R.string.cancel, null)

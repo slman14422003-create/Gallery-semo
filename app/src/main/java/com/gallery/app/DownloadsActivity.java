@@ -274,6 +274,7 @@ public class DownloadsActivity extends BaseActivity {
         List<PullDown.Row> rows = new ArrayList<>();
         if (SegModel.ready(this)) {
             rows.add(PullDown.danger(getString(R.string.delete), R.drawable.ic_delete, () -> {
+                SegModel.release();
                 Downloads.delete(SegModel.root(this));
                 toast(R.string.dl_removed);
                 render();

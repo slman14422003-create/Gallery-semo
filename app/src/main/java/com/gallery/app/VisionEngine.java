@@ -14,7 +14,7 @@ final class VisionEngine implements OcrEngine {
     static final String URL = "https://vision.googleapis.com/v1/images:annotate";
 
     static String key(Context c) {
-        return Store.str(c, "vision_key", "").trim();
+        return Store.secret(c, "vision_key").trim();
     }
 
     @Override

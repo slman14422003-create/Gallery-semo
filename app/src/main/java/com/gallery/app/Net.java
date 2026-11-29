@@ -49,11 +49,13 @@ final class Net {
 
     static void download(String url, java.io.File dest, long max, Progress p) throws IOException {
         HttpURLConnection h = get(url, "application/octet-stream");
+        boolean ok = false;
         try {
             if (h.getResponseCode() != 200) throw new IOException("http");
             long len = h.getContentLengthLong();
+            if (len > max) throw new IOException("size");           // refuse before downloading anything
             try (java.io.InputStream in = h.getInputStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(dest)) {
-                byte[] buf = new byte[32768];
+                byte[] buf = new byte[65536];
                 long total = 0;
                 int n;
                 while ((n = in.read(buf)) > 0) {
@@ -63,8 +65,11 @@ final class Net {
                     if (p != null) p.on(total, len);
                 }
             }
+            ok = true;
         } finally {
             h.disconnect();
+            if (!ok) //noinspection ResultOfMethodCallIgnored
+                dest.delete();                                       // never leave a half-written file behind
         }
     }
 
