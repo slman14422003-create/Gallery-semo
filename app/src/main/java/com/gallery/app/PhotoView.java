@@ -29,6 +29,7 @@ public class PhotoView extends AppCompatImageView {
     private ValueAnimator zoomAnim;
     private ValueAnimator insAnim;
     private TapListener tap;
+    private Runnable longListener;
     private OcrLayer layer;
     private boolean layerActive;
     private final ScaleGestureDetector scaleDetector;
@@ -65,6 +66,11 @@ public class PhotoView extends AppCompatImageView {
             }
 
             @Override
+            public void onLongPress(MotionEvent e) {
+                if (longListener != null && !layerActive && !scaleDetector.isInProgress()) longListener.run();
+            }
+
+            @Override
             public boolean onSingleTapConfirmed(MotionEvent e) {
                 if (layer != null && layer.onBackgroundTap()) return true;
                 if (tap != null) tap.onTap();
@@ -95,6 +101,11 @@ public class PhotoView extends AppCompatImageView {
                 return true;
             }
         });
+    }
+
+    /** Long press on the picture (lifting the subject as a sticker). */
+    public void setLongListener(Runnable r) {
+        longListener = r;
     }
 
     public void setTapListener(TapListener l) {

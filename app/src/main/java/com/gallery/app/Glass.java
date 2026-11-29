@@ -18,7 +18,7 @@ final class Glass {
 
     /** Tint over media (viewer): always dark, whatever the app theme. */
     static final int OVER_MEDIA = 0x73000000;
-    static final float RADIUS = 16f;
+    static final float RADIUS = 9f;
 
     /** Tint for bars over app content: white glass by day, dark glass by night. */
     static int overlay(Context c) {

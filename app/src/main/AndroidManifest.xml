@@ -103,6 +103,10 @@
             android:theme="@style/PushTheme" />
 
         <!-- only used to hand the downloaded update APK to the system installer -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="subject_segment" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

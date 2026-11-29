@@ -381,4 +381,20 @@
     <string name="set_glass">Frosted glass blur</string>
     <string name="set_glass_sub">Prettier, but it slows scrolling on mid-range phones. Leave it off for smoothness.</string>
     <string name="set_glass_restart">Reopen the app to apply</string>
+    <string name="sticker_copy">Copy</string>
+    <string name="sticker_share">Share</string>
+    <string name="sticker_save">Save as sticker</string>
+    <string name="sticker_copied">Sticker copied</string>
+    <string name="sticker_saved">Sticker saved to Pictures/Stickers</string>
+    <string name="sticker_none">No clear subject to lift</string>
+    <string name="sg_screenshots">Screenshots</string>
+    <string name="sg_videos">Videos</string>
+    <string name="sg_today">Today</string>
+    <string name="sg_week">This week</string>
+    <string name="sg_month">This month</string>
+    <string name="sg_large">Large</string>
+    <string name="sg_gif">GIF</string>
+    <string name="sg_pano">Panorama</string>
+    <string name="sg_fav">Favorites</string>
+    <string name="sg_long">Long videos</string>
 </resources>

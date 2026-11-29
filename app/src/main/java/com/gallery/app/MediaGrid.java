@@ -29,6 +29,7 @@ import android.widget.Toast;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.bumptech.glide.Glide;
 import androidx.recyclerview.widget.SimpleItemAnimator;
 
 import java.text.SimpleDateFormat;
@@ -186,6 +187,25 @@ public class MediaGrid extends LinearLayout {
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
             sp.setMargins(Ui.dp(a, 16), Ui.dp(a, 2), Ui.dp(a, 16), Ui.dp(a, 8));
             topBlock.addView(searchBox, topBlock.indexOfChild(chipScroll), sp);
+            // one-tap smart searches; the parser (SmartSearch) understands the same words typed by hand
+            HorizontalScrollView sgScroll = new HorizontalScrollView(a);
+            sgScroll.setHorizontalScrollBarEnabled(false);
+            sgScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+            LinearLayout sgRow = new LinearLayout(a);
+            sgRow.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 8), Ui.dp(a, 6));
+            int[] sg = {R.string.sg_screenshots, R.string.sg_videos, R.string.sg_today, R.string.sg_week, R.string.sg_month,
+                    R.string.sg_fav, R.string.sg_large, R.string.sg_long, R.string.sg_gif, R.string.sg_pano};
+            for (int id : sg) {
+                final String label = a.getString(id);
+                TextView chip = Ui.chip(a, label, false);
+                chip.setOnClickListener(v -> {
+                    searchBox.setText(label);
+                    searchBox.setSelection(label.length());
+                });
+                sgRow.addView(chip);
+            }
+            sgScroll.addView(sgRow);
+            topBlock.addView(sgScroll, topBlock.indexOfChild(chipScroll));
             searchBox.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int st, int c, int af) { }
                 @Override public void onTextChanged(CharSequence s, int st, int b, int c) { }
@@ -218,6 +238,17 @@ public class MediaGrid extends LinearLayout {
             @Override
             public void onScrolled(RecyclerView r, int dx, int dy) {
                 if (dy != 0) preloadAhead(dy > 0);
+            }
+
+            @Override
+            public void onScrollStateChanged(RecyclerView r, int state) {
+                // a fling passes hundreds of tiles per second: decoding them all only steals frames from the scroll.
+                // Pause thumbnail loading while it coasts and load what is on screen when it settles.
+                try {
+                    if (state == RecyclerView.SCROLL_STATE_SETTLING) Glide.with(act).pauseRequests();
+                    else Glide.with(act).resumeRequests();
+                } catch (RuntimeException ignored) {
+                }
             }
         });
                 rv.setItemViewCacheSize(30);
@@ -545,18 +576,12 @@ public class MediaGrid extends LinearLayout {
 
     /** {@code f}/{@code q} are a snapshot taken before the (possibly background) rebuild pass started,
      *  so this never reads the live {@link #filter} / {@link #query} fields while they could be changing. */
-    private boolean matches(Media m, int f, String q) {
+    private boolean matches(Media m, int f, SmartSearch.Query q) {
         if (f == 1 && m.video) return false;
         if (f == 2 && !m.video) return false;
-        if (f == 3 && !Library.isFav(act, m)) return false;
-        if (!q.isEmpty()) {
-            String hay = (m.name + " " + m.bucket + " " + m.mime + " "
-                    + (m.video ? "video فيديو mp4" : "image photo صورة") + (m.isGif() ? " gif" : "") + " "
-                    + new SimpleDateFormat("yyyy MMMM MM-dd", Locale.getDefault()).format(new Date(m.date())))
-                    .toLowerCase(Locale.getDefault());
-            for (String tok : q.toLowerCase(Locale.getDefault()).split("\\s+")) if (!hay.contains(tok)) return false;
-        }
-        return true;
+        boolean fav = f == 3 || q.fav ? Library.isFav(act, m) : false;
+        if (f == 3 && !fav) return false;
+        return q.matches(m, fav);
     }
 
     private void rebuild() {
@@ -582,7 +607,7 @@ public class MediaGrid extends LinearLayout {
         final List<Object> old = diff ? new ArrayList<Object>(items) : null;
         final List<Media> srcSnapshot = new ArrayList<>(source);
         final int f = filter;
-        final String q = query;
+        final SmartSearch.Query q = SmartSearch.parse(query);
         final boolean byAdded = Store.intPref(act, "sort", 0) == 1;
         final int gm = Store.intPref(act, "group", 1);
 

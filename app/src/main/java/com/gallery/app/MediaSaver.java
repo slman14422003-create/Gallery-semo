@@ -88,12 +88,17 @@ final class MediaSaver {
 
     /** Compresses to the chosen format and quality (ignored for PNG) and saves a new file in Pictures/Edited. */
     static Saved savePicture(Context c, Bitmap bmp, int format, int quality) throws Exception {
+        return savePicture(c, bmp, format, quality, "Edited", "IMG_EDIT_");
+    }
+
+    /** Same, into Pictures/{@code folder} with a file name starting with {@code prefix}. */
+    static Saved savePicture(Context c, Bitmap bmp, int format, int quality, String folder, String prefix) throws Exception {
         String ext = format == PNG ? ".png" : format == WEBP ? ".webp" : ".jpg";
         String mime = format == PNG ? "image/png" : format == WEBP ? "image/webp" : "image/jpeg";
         Bitmap.CompressFormat fmt = format == PNG ? Bitmap.CompressFormat.PNG
                 : format == WEBP ? (Build.VERSION.SDK_INT >= 30 ? Bitmap.CompressFormat.WEBP_LOSSY : Bitmap.CompressFormat.WEBP)
                 : Bitmap.CompressFormat.JPEG;
-        String name = "IMG_EDIT_" + stamp() + ext;
+        String name = prefix + stamp() + ext;
         java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream(1 << 20);
         bmp.compress(fmt, Math.max(30, Math.min(100, quality)), buf);
         byte[] data = buf.toByteArray();
@@ -104,7 +109,7 @@ final class MediaSaver {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Edited");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/" + folder);
             v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri u = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
             if (u == null) throw new java.io.IOException("insert");
@@ -117,7 +122,7 @@ final class MediaSaver {
             r.uri = u;
             return r;
         }
-        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Edited");
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), folder);
         dir.mkdirs();
         File f = new File(dir, name);
         try (FileOutputStream out = new FileOutputStream(f)) {

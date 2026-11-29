@@ -171,13 +171,8 @@ public class Dlg extends AlertDialog.Builder {
         Context c = d.getContext();
         if (d.getWindow() != null) {
             d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                // iOS-style alert: the screen behind the dialog is blurred (where the device allows window blur)
-                d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-                WindowManager.LayoutParams wl = d.getWindow().getAttributes();
-                wl.setBlurBehindRadius(Ui.dp(c, 18));
-                d.getWindow().setAttributes(wl);
-            }
+            // no window blur behind alerts (it re-blurs the whole screen every frame): a plain dim instead
+            d.getWindow().setDimAmount(0.45f);
         }
         TextView title = d.findViewById(androidx.appcompat.R.id.alertTitle);
         if (title != null) {

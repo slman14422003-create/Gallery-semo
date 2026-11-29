@@ -725,7 +725,44 @@ public class ViewerActivity extends BaseActivity {
         return new RectF(o[0] + r.left * s, o[1] + r.top * s, o[0] + r.right * s, o[1] + r.bottom * s);
     }
 
+    private StickerLift.Layer stickerLayer;
+    private boolean liftBusy;
+
+    /** Long press on a photo: lift its main subject off the background (copy / share / save as sticker). */
+    private void liftSticker(PhotoView p, final Media m) {
+        if (liftBusy || stickerLayer != null || opening || closing || live || m.video) return;
+        RectF sr = screenImageRect(p);
+        if (sr == null) return;
+        final RectF dest = toRoot(new Rect(Math.round(sr.left), Math.round(sr.top), Math.round(sr.right), Math.round(sr.bottom)));
+        liftBusy = true;
+        p.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (busy != null) busy.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            StickerLift.Result r = null;
+            try {
+                r = StickerLift.cut(ViewerActivity.this, m.uri);
+            } catch (Throwable ignored) {
+                r = null;
+            }
+            final StickerLift.Result rr = r;
+            ui.post(() -> {
+                liftBusy = false;
+                if (busy != null) busy.setVisibility(View.GONE);
+                if (isFinishing() || isDestroyed()) return;
+                if (rr == null) {
+                    Toast.makeText(this, R.string.sticker_none, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                stickerLayer = StickerLift.show(this, rootView, rr, dest, () -> stickerLayer = null);
+            });
+        }).start();
+    }
+
     private void closeViewer() {
+        if (stickerLayer != null) {
+            stickerLayer.dismiss();
+            return;
+        }
         if (closing || opening) return;
         if (live) exitLive();
         stopSlideshow();
@@ -1367,6 +1404,7 @@ public class ViewerActivity extends BaseActivity {
             Glide.with(h.itemView).clear(h.photo);
             Glide.with(h.itemView).clear(h.poster);
             h.photo.setTapListener(ViewerActivity.this::toggleChrome);
+            h.photo.setLongListener(m.video ? null : () -> liftSticker(h.photo, m));
             h.applyInsets(insetTop(), insetBottom(), false);
             if (m.video) {
                 h.photo.setVisibility(View.GONE);

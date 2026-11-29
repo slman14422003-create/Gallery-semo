@@ -81,3 +81,10 @@ Task: audit fixes batch
 - GIF badge text is string badge_gif (values only). requestLegacyExternalStorage removed from the manifest.
 - Deliberately NOT changed: REQUEST_INSTALL_PACKAGES (the GitHub updater needs it), blur node size (needs device testing), lazy loading of ML Kit / Tesseract / libVLC (needs dynamic feature modules), editor / Settings glass bars, export progress notification.
 - Not compiled here: check on CI and on a device.
+
+Task: smart search + subject sticker + blur / smoothness round
+- SmartSearch (new): parses Arabic / English words once per rebuild (screenshots, videos, photos, GIF, panorama, large / small, long / short video, favorites, portrait / landscape / square, today / yesterday / this or last week / month / year, month names, 4-digit years); other words must still appear in name / folder / type / date. MediaGrid.matches uses it; the search screen has one-tap suggestion chips (strings sg_*).
+- StickerLift (new): long-press a photo in the viewer (PhotoView.setLongListener) -> subject cut-out (ML Kit subject segmentation, play-services-mlkit-subject-segmentation:16.0.0-beta1, model pre-downloaded via manifest meta-data; fallback = border-colour flood fill) -> dimmed layer with glow + menu copy / share / save as sticker. Stickers: cache/stickers via FileProvider (file_paths.xml), saved to Pictures/Stickers (MediaSaver.savePicture overload with folder + prefix). Back closes the layer first.
+- Blur: Glass radius 16 -> 9, no window blur behind alerts (Dlg), live blur never used on low-RAM devices (Perf.blur).
+- Smoothness: Glide requests paused while the grid flings and resumed on idle / drag; search no longer builds a SimpleDateFormat per item.
+- Checked with a real javac without the Android jar: no errors other than missing Android classes. Still not built on a device.
