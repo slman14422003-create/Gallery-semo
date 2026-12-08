@@ -437,4 +437,21 @@
     <string name="dl_blocked">Downloads are off in the Downloads settings</string>
     <string name="dl_seg_busy">Downloading and installing…</string>
     <string name="dl_seg_fail_msg">The model could not be downloaded. Check your internet connection and free space, then try again.</string>
+    <string name="sticker_edit">Edit</string>
+    <string name="sticker_hint">Touch and hold the subject and drag it into any other app, or tap Edit to cut it by hand</string>
+    <string name="st_undo">Undo</string>
+    <string name="st_reset">Reset</string>
+    <string name="st_done">Done</string>
+    <string name="st_hint_cut">Draw around the part you want to cut out</string>
+    <string name="st_hint_auto">Refine the cut with the brush or lasso. Two fingers to zoom and pan</string>
+    <string name="st_size">Size</string>
+    <string name="st_lasso">Free cut</string>
+    <string name="st_lasso_add">Add area</string>
+    <string name="st_lasso_erase">Remove area</string>
+    <string name="st_brush_add">Brush +</string>
+    <string name="st_brush_erase">Eraser</string>
+    <string name="st_box">Crop box</string>
+    <string name="ocr_copy_all">Copy all</string>
+    <string name="set_ocr_auto">Automatic text recognition</string>
+    <string name="set_ocr_auto_sub">Reads the text in the background when a photo opens, so it can be selected right away without pressing the button</string>
 </resources>

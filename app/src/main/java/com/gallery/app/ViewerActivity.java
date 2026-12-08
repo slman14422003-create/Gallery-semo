@@ -103,6 +103,12 @@ public class ViewerActivity extends BaseActivity {
     private boolean live;
     private int liveGen;
     private OcrLayer layer;
+    private String layerKey = "";
+    private boolean autoOn = true;
+    private boolean textFound;
+    private int autoGen, autoTries;
+    private final Runnable autoRun = this::autoLive;
+    private StickerEditor stickerEditor;
     private ProgressBar busy;
     private LinearLayout menu;
     private FrameLayout rootView;
@@ -137,6 +143,7 @@ public class ViewerActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        autoOn = Store.bool(this, "ocr_auto", true);
         list.addAll(Library.session);
         if (list.isEmpty()) {
             finish();
@@ -240,6 +247,10 @@ public class ViewerActivity extends BaseActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (layer != null && layer.hasSelection()) {
+                    layer.clearSelection();
+                    return;
+                }
                 closeViewer();
             }
         });
@@ -265,9 +276,10 @@ public class ViewerActivity extends BaseActivity {
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
-                if (live && position != current) exitLive();
+                if (position != current) dropLayer();
                 current = position;
                 updateChrome();
+                scheduleAuto();
                 setStripSelected(position);
                 if (!stripUser) centerStrip(position, true);
             }
@@ -285,6 +297,7 @@ public class ViewerActivity extends BaseActivity {
             root.post(() -> startOpen(from));
         } else {
             applyChrome();
+            scheduleAuto();
         }
     }
 
@@ -534,7 +547,12 @@ public class ViewerActivity extends BaseActivity {
         int v = show ? View.VISIBLE : View.INVISIBLE;
         topBar.setVisibility(v);
         bottomPanel.setVisibility(v);
-        liveBtn.setVisibility(list.isEmpty() || cur().video ? View.GONE : v);
+        liveBtn.setVisibility(liveAvailable() ? v : View.GONE);
+    }
+
+    /** With auto Live Text the button appears only when text was found in the photo (like on the iPhone). */
+    private boolean liveAvailable() {
+        return !list.isEmpty() && !cur().video && (!autoOn || textFound || live);
     }
 
     private void animateDismissBack() {
@@ -691,6 +709,7 @@ public class ViewerActivity extends BaseActivity {
                     opening = false;
                     applyChrome();
                     awaitPage(0);
+                    scheduleAuto();
                 }
             });
             va.start();
@@ -728,9 +747,12 @@ public class ViewerActivity extends BaseActivity {
     private StickerLift.Layer stickerLayer;
     private boolean liftBusy;
 
-    /** Long press on a photo: lift its main subject off the background (copy / share / save as sticker). */
-    private void liftSticker(PhotoView p, final Media m) {
-        if (liftBusy || stickerLayer != null || opening || closing || live || m.video) return;
+    /**
+     * Long press on a photo: lift the subject under the finger off the background (copy / share / save as sticker, edit
+     * by hand, or keep holding and drag it into another app). (nx, ny) is the finger on the photo, 0..1, or -1.
+     */
+    private void liftSticker(final PhotoView p, final Media m, final float nx, final float ny) {
+        if (liftBusy || stickerLayer != null || stickerEditor != null || opening || closing || live || m.video) return;
         RectF sr = screenImageRect(p);
         if (sr == null) return;
         final RectF dest = toRoot(new Rect(Math.round(sr.left), Math.round(sr.top), Math.round(sr.right), Math.round(sr.bottom)));
@@ -738,9 +760,9 @@ public class ViewerActivity extends BaseActivity {
         p.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         if (busy != null) busy.setVisibility(View.VISIBLE);
         new Thread(() -> {
-            StickerLift.Result r = null;
+            StickerLift.Result r;
             try {
-                r = StickerLift.cut(ViewerActivity.this, m.uri);
+                r = StickerLift.cut(ViewerActivity.this, m, nx, ny);
             } catch (Throwable ignored) {
                 r = null;
             }
@@ -753,18 +775,32 @@ public class ViewerActivity extends BaseActivity {
                     Toast.makeText(this, R.string.sticker_none, Toast.LENGTH_SHORT).show();
                     return;
                 }
+                if (!rr.auto) {
+                    stickerEditor = StickerEditor.show(this, rootView, rr, true, changed -> {
+                        stickerEditor = null;
+                        if (changed && !isFinishing() && !isDestroyed() && stickerLayer == null) {
+                            stickerLayer = StickerLift.show(this, rootView, rr, dest, () -> stickerLayer = null);
+                        }
+                    });
+                    return;
+                }
                 stickerLayer = StickerLift.show(this, rootView, rr, dest, () -> stickerLayer = null);
+                if (p.isFingerDown()) p.armDragOut(() -> stickerLayer != null && stickerLayer.startDrag());
             });
         }).start();
     }
 
     private void closeViewer() {
+        if (stickerEditor != null) {
+            stickerEditor.cancel();
+            return;
+        }
         if (stickerLayer != null) {
-            stickerLayer.dismiss();
+            if (!stickerLayer.closeEditor()) stickerLayer.dismiss();
             return;
         }
         if (closing || opening) return;
-        if (live) exitLive();
+        dropLayer();
         stopSlideshow();
         if (popup != null) popup.dismiss();
         menuGlass.setVisibility(View.GONE);
@@ -889,6 +925,16 @@ public class ViewerActivity extends BaseActivity {
     protected void onDestroy() {
         stopSlideshow();
         if (popup != null) popup.dismiss();
+        autoGen++;
+        liveGen++;
+        ui.removeCallbacks(autoRun);
+        hideDownload();
+        if (layer != null) {
+            layer.release();
+            layer = null;
+        }
+        if (stickerLayer != null) stickerLayer.dismiss();
+        if (stickerEditor != null) stickerEditor.cancel();
         Hero.clear();
         super.onDestroy();
     }
@@ -913,7 +959,7 @@ public class ViewerActivity extends BaseActivity {
         titleTv.setText(Fmt.dateShort(t));
         subTv.setText(Fmt.time(t));
         boolean fav = Library.isFav(this, m);
-        liveBtn.setVisibility(m.video ? View.GONE : (chrome ? View.VISIBLE : View.INVISIBLE));
+        liveBtn.setVisibility(!liveAvailable() ? View.GONE : (chrome ? View.VISIBLE : View.INVISIBLE));
         favBtn.setImageResource(fav ? R.drawable.ic_heart_fill : R.drawable.ic_heart);
     }
 
@@ -1042,7 +1088,7 @@ public class ViewerActivity extends BaseActivity {
     // ------------------------------------------------------------------ more menu
 
     private void openEditor() {
-        if (live) exitLive();
+        dropLayer();
         editing = true;
         Actions.edit(this, cur());
     }
@@ -1069,10 +1115,100 @@ public class ViewerActivity extends BaseActivity {
         return vh instanceof Adapter.VH ? ((Adapter.VH) vh).photo : null;
     }
 
+    private String curKey() {
+        return cur().key() + ":" + cur().modified;
+    }
+
+    /** Waits for the photo to be on screen, then reads its text in the background so it is selectable without pressing anything. */
+    private void scheduleAuto() {
+        ui.removeCallbacks(autoRun);
+        autoTries = 0;
+        if (!autoOn || list.isEmpty() || opening || closing || live || cur().video) return;
+        ui.postDelayed(autoRun, 450);
+    }
+
+    private void autoLive() {
+        if (!autoOn || live || opening || closing || isFinishing() || isDestroyed() || list.isEmpty()) return;
+        final Media m = cur();
+        if (m.video) return;
+        final PhotoView p = currentPhoto();
+        if (p == null || p.getDrawable() == null) {
+            if (++autoTries < 12) ui.postDelayed(autoRun, 300);
+            return;
+        }
+        final String key = curKey();
+        if (layer != null && key.equals(layerKey)) return;
+        final int gen = ++autoGen;
+        StickerLift.prepare(this, m);
+        Ocr.run(this, m, true, () -> gen != autoGen || live || isFinishing() || isDestroyed(), new Ocr.Callback() {
+            @Override
+            public void onDownload(int percent) {
+            }
+
+            @Override
+            public void onDone(OcrResult r) {
+                if (gen != autoGen || live || isFinishing() || isDestroyed() || r.words.isEmpty()) return;
+                PhotoView now = currentPhoto();
+                if (now == null || now != p || !key.equals(curKey())) return;
+                if (layer != null) layer.release();
+                layer = new OcrLayer(now, r, settled -> onSelection(settled), true);
+                layerKey = key;
+                now.setLayer(layer);
+                textFound = true;
+                revealLiveButton();
+            }
+
+            @Override
+            public void onError(int msg) {
+            }
+        });
+    }
+
+    private void revealLiveButton() {
+        boolean wasHidden = liveBtn.getVisibility() == View.GONE;
+        updateChrome();
+        if (!wasHidden) return;
+        liveBtn.setScaleX(0.4f);
+        liveBtn.setScaleY(0.4f);
+        liveBtn.animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(new OvershootInterpolator(2.2f)).start();
+    }
+
+    /** Removes the text layer completely (page change, editing, deleting, slideshow). */
+    private void dropLayer() {
+        autoGen++;
+        ui.removeCallbacks(autoRun);
+        boolean hadText = textFound;
+        if (live) {
+            live = false;
+            liveGen++;
+            liveBack.setEnabled(false);
+            busy.setVisibility(View.GONE);
+            hideDownload();
+            setLiveButton(false);
+        }
+        menuGlass.setVisibility(View.GONE);
+        if (layer != null) {
+            layer.release();
+            layer = null;
+        }
+        layerKey = "";
+        textFound = false;
+        if (hadText) updateChrome();
+    }
+
     private void toggleLive() {
         if (cur().video) return;
         if (live) {
             exitLive();
+            return;
+        }
+        if (layer != null && layerKey.equals(curKey())) {
+            live = true;                                          // text was already found: highlight it all and select everything at once
+            liveBack.setEnabled(true);
+            setLiveButton(true);
+            layer.setPassive(false);
+            layer.setHighlight(true);
+            layer.selectAll();
             return;
         }
         if (Ocr.needsKey(this)) {
@@ -1104,8 +1240,11 @@ public class ViewerActivity extends BaseActivity {
                     exitLive();
                     return;
                 }
-                layer = new OcrLayer(p, r, settled -> onSelection(settled));
+                if (layer != null) layer.release();
+                layer = new OcrLayer(p, r, settled -> onSelection(settled), false);
+                layerKey = curKey();
                 p.setLayer(layer);
+                textFound = true;
             }
 
             @Override
@@ -1118,6 +1257,7 @@ public class ViewerActivity extends BaseActivity {
         });
     }
 
+    /** Leaves the highlight mode; with auto Live Text the text stays selectable, otherwise the layer goes away. */
     private void exitLive() {
         live = false;
         liveGen++;
@@ -1126,10 +1266,19 @@ public class ViewerActivity extends BaseActivity {
         menuGlass.setVisibility(View.GONE);
         hideDownload();
         if (layer != null) {
-            layer.release();
-            layer = null;
+            if (autoOn) {
+                layer.clearSelection();
+                layer.setHighlight(false);
+                layer.setPassive(true);
+            } else {
+                layer.release();
+                layer = null;
+                layerKey = "";
+                textFound = false;
+            }
         }
         setLiveButton(false);
+        updateChrome();
     }
 
     private void setLiveButton(boolean on) {
@@ -1192,7 +1341,13 @@ public class ViewerActivity extends BaseActivity {
             LiveActions.copy(this, text);
             layer.clearSelection();
         }});
-        menuItems.add(new Object[]{R.string.ocr_select_all, (Runnable) () -> layer.selectAll()});
+        if (!layer.allSelected()) {
+            menuItems.add(new Object[]{R.string.ocr_copy_all, (Runnable) () -> {
+                LiveActions.copy(this, layer.allText());
+                layer.clearSelection();
+            }});
+            menuItems.add(new Object[]{R.string.ocr_select_all, (Runnable) () -> layer.selectAll()});
+        }
         menuItems.add(new Object[]{R.string.ocr_translate, (Runnable) () -> TranslateSheet.show(this, text)});
         menuItems.add(new Object[]{R.string.ocr_search, (Runnable) () -> LiveActions.search(this, text)});
         menuItems.add(new Object[]{R.string.share, (Runnable) () -> LiveActions.shareText(this, text)});
@@ -1295,7 +1450,8 @@ public class ViewerActivity extends BaseActivity {
             final String id = ids[i];
             rows.add(PullDown.choice(getString(names[i]), id.equals(curMode), () -> {
                 Ocr.setMode(this, id);
-                if (live) exitLive();
+                dropLayer();
+                scheduleAuto();
                 if (Ocr.VISION.equals(id) && VisionEngine.key(this).isEmpty()) askKey(null);
             }));
         }
@@ -1326,7 +1482,7 @@ public class ViewerActivity extends BaseActivity {
     }
 
     private void deleteCurrent() {
-        if (live) exitLive();
+        dropLayer();
         stopSlideshow();
         final Media m = cur();
         trashOrDelete(java.util.Collections.singletonList(m), () -> {
@@ -1338,7 +1494,7 @@ public class ViewerActivity extends BaseActivity {
 
     private void startSlideshow() {
         if (slideshow || list.size() < 2) return;
-        if (live) exitLive();
+        dropLayer();
         if (chrome) toggleChrome();
         slideshow = true;
         ui.postDelayed(slideStep, 2200);
@@ -1403,8 +1559,9 @@ public class ViewerActivity extends BaseActivity {
             final Media m = list.get(pos);
             Glide.with(h.itemView).clear(h.photo);
             Glide.with(h.itemView).clear(h.poster);
+            h.photo.setLayer(null);
             h.photo.setTapListener(ViewerActivity.this::toggleChrome);
-            h.photo.setLongListener(m.video ? null : () -> liftSticker(h.photo, m));
+            h.photo.setLongListener(m.video ? null : (nx, ny) -> liftSticker(h.photo, m, nx, ny));
             h.applyInsets(insetTop(), insetBottom(), false);
             if (m.video) {
                 h.photo.setVisibility(View.GONE);

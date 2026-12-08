@@ -6,9 +6,11 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
+import android.widget.Magnifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +43,11 @@ final class OcrLayer {
     private final float grab;
     private float flash = 1f;
     private ValueAnimator flashAnim;
+    private boolean passive;
+    private float sweep = -1f;
+    private ValueAnimator sweepAnim;
+    private final Paint sweepPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Magnifier magnifier;
     private int sel0 = -1;
     private int sel1 = -1;
     private boolean drag;
@@ -60,16 +67,22 @@ final class OcrLayer {
             pending = -1;
             popSelection();
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            showLoupe(downX, downY);
             if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
             view.invalidate();
             listener.onSelection(false);
         }
     };
 
-    OcrLayer(PhotoView view, OcrResult res, Listener listener) {
+    /**
+     * passive: the text is already selectable (long press a word, drag the handles) but nothing is highlighted and a
+     * plain tap still toggles the viewer bars; a soft light sweeps over the text once to show that it was found.
+     */
+    OcrLayer(PhotoView view, OcrResult res, Listener listener, boolean passive) {
         this.view = view;
         this.res = res;
         this.listener = listener;
+        this.passive = passive;
         float d = view.getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
         pad = 3f * d;
@@ -78,14 +91,29 @@ final class OcrLayer {
         ringW = 1.8f * d;
         grab = 32f * d;
         rects = new RectF[res.words.size()];
-        flashAnim = ValueAnimator.ofFloat(1f, 0f);
-        flashAnim.setStartDelay(500);
-        flashAnim.setDuration(1300);
-        flashAnim.addUpdateListener(a -> {
-            flash = (float) a.getAnimatedValue();
-            view.invalidate();
-        });
-        flashAnim.start();
+        sweepPaint.setStyle(Paint.Style.FILL);
+        sweepPaint.setColor(0xFFFFFFFF);
+        if (passive) {
+            flash = 0f;
+            sweepAnim = ValueAnimator.ofFloat(0f, 1f);
+            sweepAnim.setStartDelay(120);
+            sweepAnim.setDuration(950);
+            sweepAnim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+            sweepAnim.addUpdateListener(a -> {
+                sweep = (float) a.getAnimatedValue();
+                view.invalidate();
+            });
+            sweepAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    sweep = -1f;
+                    OcrLayer.this.view.invalidate();
+                }
+            });
+            sweepAnim.start();
+        } else {
+            animateFlash(1f, 0f, 500, 1300);
+        }
         for (int i = 0; i < rects.length; i++) rects[i] = new RectF();
         fill.setStyle(Paint.Style.FILL);
         fill.setColor(0x33FFFFFF);
@@ -127,9 +155,55 @@ final class OcrLayer {
         c.drawCircle(x, y, r, knob);
     }
 
+    private void animateFlash(float from, float to, long delay, long dur) {
+        if (flashAnim != null) flashAnim.cancel();
+        flashAnim = ValueAnimator.ofFloat(from, to);
+        flashAnim.setStartDelay(delay);
+        flashAnim.setDuration(dur);
+        flashAnim.addUpdateListener(a -> {
+            flash = (float) a.getAnimatedValue();
+            view.invalidate();
+        });
+        flashAnim.start();
+    }
+
+    /** Keeps every text line softly highlighted (the Live Text button state) or fades the highlight out. */
+    void setHighlight(boolean on) {
+        animateFlash(flash, on ? 1f : 0f, 0, on ? 220 : 260);
+    }
+
+    /** Passive: only long press selects and taps pass through to the viewer. Not passive: a tap on a word selects it. */
+    void setPassive(boolean p) {
+        passive = p;
+    }
+
+    boolean isOverText(float x, float y) {
+        return layout() && hit(x, y, pad * 3f) >= 0;
+    }
+
+    private void showLoupe(float x, float y) {
+        if (Build.VERSION.SDK_INT < 28) return;
+        try {
+            if (magnifier == null) magnifier = new Magnifier(view);
+            magnifier.show(x, y);
+        } catch (RuntimeException ignored) {
+            magnifier = null;
+        }
+    }
+
+    private void hideLoupe() {
+        if (magnifier == null) return;
+        try {
+            magnifier.dismiss();
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     void release() {
         if (selAnim != null) selAnim.cancel();
         if (flashAnim != null) flashAnim.cancel();
+        if (sweepAnim != null) sweepAnim.cancel();
+        hideLoupe();
         view.removeCallbacks(longPress);
         view.setLayer(null);
     }
@@ -144,6 +218,14 @@ final class OcrLayer {
 
     List<OcrEntity> selectionEntities() {
         return sel0 < 0 ? java.util.Collections.<OcrEntity>emptyList() : res.entitiesIn(sel0, sel1);
+    }
+
+    boolean allSelected() {
+        return sel0 == 0 && sel1 == res.words.size() - 1;
+    }
+
+    String allText() {
+        return res.words.isEmpty() ? "" : res.text(0, res.words.size() - 1);
     }
 
     void selectAll() {
@@ -238,6 +320,17 @@ final class OcrLayer {
                 c.drawRoundRect(r, radius, radius, stroke);
             }
         }
+        if (sweep >= 0f) {
+            float vw = Math.max(1f, view.getWidth()), vh = Math.max(1f, view.getHeight());
+            float band = sweep * 1.5f - 0.25f;
+            for (RectF r : lines(0, rects.length - 1)) {
+                float pos = r.centerX() / vw * 0.75f + r.centerY() / vh * 0.25f;
+                float a = Math.max(0f, 1f - Math.abs(pos - band) / 0.22f);
+                if (a <= 0f) continue;
+                sweepPaint.setAlpha((int) (110 * a));
+                c.drawRoundRect(r, radius, radius, sweepPaint);
+            }
+        }
         if (sel0 >= 0) {
             sel.setAlpha((int) (0x5C * selA));
             selEdge.setAlpha((int) (0x99 * selA));
@@ -289,6 +382,7 @@ final class OcrLayer {
                 return up();
             case MotionEvent.ACTION_CANCEL:
                 cancelPending();
+                hideLoupe();
                 if (drag) {
                     drag = false;
                     listener.onSelection(true);
@@ -335,10 +429,15 @@ final class OcrLayer {
             return false;
         }
         if (!layout()) return true;
+        showLoupe(x, y);
         int w = hit(x, y, Float.MAX_VALUE);
         if (w >= 0) {
-            sel0 = Math.min(anchor, w);
-            sel1 = Math.max(anchor, w);
+            int a = Math.min(anchor, w), b = Math.max(anchor, w);
+            if ((a != sel0 || b != sel1) && Build.VERSION.SDK_INT >= 27) {
+                view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE);
+            }
+            sel0 = a;
+            sel1 = b;
             view.invalidate();
         }
         return true;
@@ -346,6 +445,7 @@ final class OcrLayer {
 
     private boolean up() {
         view.removeCallbacks(longPress);
+        hideLoupe();
         if (drag) {
             drag = false;
             view.invalidate();
@@ -356,6 +456,7 @@ final class OcrLayer {
             int w = pending;
             pending = -1;
             OcrEntity en = res.entityAt(w);
+            if (passive && en == null) return false;
             if (en != null) {
                 sel0 = en.from;
                 sel1 = en.to;

@@ -2,6 +2,9 @@ package com.gallery.app;
 
 import android.graphics.RectF;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -33,6 +36,39 @@ final class OcrResult {
         String s = text.trim();
         if (s.isEmpty()) return;
         words.add(new Word(s, new RectF(clamp(l / iw), clamp(t / ih), clamp(r / iw), clamp(b / ih)), line));
+    }
+
+    /** Compact form for the on-disk cache (also stores "no text found"). */
+    String toJson() {
+        try {
+            JSONArray ws = new JSONArray();
+            for (Word w : words) {
+                JSONArray a = new JSONArray();
+                a.put(w.text);
+                a.put((double) w.box.left).put((double) w.box.top).put((double) w.box.right).put((double) w.box.bottom);
+                a.put(w.line);
+                ws.put(a);
+            }
+            return new JSONObject().put("a", (double) aspect).put("w", ws).toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static OcrResult fromJson(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            OcrResult r = new OcrResult();
+            r.aspect = (float) o.optDouble("a", 1.0);
+            JSONArray ws = o.getJSONArray("w");
+            for (int i = 0; i < ws.length(); i++) {
+                JSONArray a = ws.getJSONArray(i);
+                r.words.add(new Word(a.getString(0), new RectF((float) a.getDouble(1), (float) a.getDouble(2), (float) a.getDouble(3), (float) a.getDouble(4)), a.getInt(5)));
+            }
+            return r;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     static boolean isArabicChar(char c) {

@@ -158,6 +158,7 @@ public class SettingsActivity extends BaseActivity {
                 false, false).tint(BLUE), null));
         content.addView(Ui.rowView(this, content, new Row(R.drawable.ic_text, false,
                 getString(R.string.ocr_engine), ocrEngineName(), false, true).tint(INDIGO), this::pickOcr));
+        toggle(R.string.set_ocr_auto, R.string.set_ocr_auto_sub, "ocr_auto", R.drawable.ic_live_text, INDIGO);
         content.addView(Ui.footer(this, getString(R.string.set_live_note)));
         content.addView(Ui.rowView(this, content, new Row(R.drawable.ic_download, false,
                 getString(R.string.set_downloads), getString(Downloads.auto(this)

@@ -11,6 +11,7 @@ import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
@@ -19,9 +20,13 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
+import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
@@ -33,46 +38,106 @@ import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * iPhone-style "lift the subject": long-press a photo, the main subject separates from its background with a soft
- * glow, and a small menu offers copy / share / save as sticker. The cut-out comes from the U2-Netp model that the app
- * downloads and installs by itself (SegModel, no Google Play services); when it is not installed a plain edge-based
- * background removal is used, which works well on photos with a clean background.
+ * iPhone-style "lift the subject": long-press a photo, the subject under the finger separates from its background
+ * with a soft glow, and it can be copied, shared, saved as a sticker, edited by hand (lasso / brush / box) or dragged
+ * straight into another app. The cut-out comes from the U2-Netp model (SegModel); its soft mask is kept per photo
+ * (prepare() runs it in the background while a photo is on screen, so the long press is instant), then sharpened with a
+ * guided filter on the photo itself. Without the model a plain edge-based background removal is used.
  */
 final class StickerLift {
     private StickerLift() {
     }
 
     static final class Result {
-        Bitmap full;     // same size as the decoded picture, transparent everywhere except the subject
-        Rect bounds;     // tight box around the subject inside {@link #full}
+        Bitmap src;      // decoded picture, opaque
+        Bitmap mask;     // ALPHA_8, same size as src: what is kept
+        Bitmap full;     // src with the mask applied
+        Rect bounds;     // tight box around the visible subject inside full; null while nothing is selected
+        boolean auto;    // false when no subject was found and the mask starts empty (the user cuts by hand)
+
+        void rebuild() {
+            full = compose(src, mask);
+            bounds = alphaBounds(full);
+        }
     }
 
     // ---------------------------------------------------------------- cutting
 
-    /** Blocking: call from a background thread. Returns null when there is no clear subject. */
-    static Result cut(Context c, Uri uri) throws Exception {
-        Bitmap src = MediaSaver.load(c, uri, 1280);
-        Bitmap fg = null;
-        // the model ships inside the APK or is downloaded by the app itself (only when downloads are allowed)
-        if (SegModel.ready(c) || SegModel.installBundled(c) || (Downloads.allowed(c) && tryDownload(c))) {
+    private static final LruCache<String, float[]> RAW = new LruCache<>(6);
+    private static final ExecutorService PREP = Executors.newSingleThreadExecutor();
+    private static final ExecutorService EXPORT = Executors.newSingleThreadExecutor();
+    private static volatile String wanted = "";
+
+    private static String rawKey(Media m) {
+        return m.key() + ":" + m.modified;
+    }
+
+    /** Runs the model for this photo in the background (no download), so a later long press only has to refine it. */
+    static void prepare(Context c, final Media m) {
+        if (m == null || m.video) return;
+        final Context app = c.getApplicationContext();
+        final String key = rawKey(m);
+        wanted = key;
+        if (RAW.get(key) != null) return;
+        PREP.execute(() -> {
+            if (!key.equals(wanted) || RAW.get(key) != null) return;
             try {
-                fg = SegModel.cut(c, src);
+                if (!SegModel.ready(app) && !SegModel.installBundled(app)) return;
+                float[] raw = SegModel.predict(app, MediaSaver.load(app, m.uri, 640));
+                if (raw != null) RAW.put(key, raw);
             } catch (Throwable ignored) {
-                fg = null;
+            }
+        });
+    }
+
+    /**
+     * Blocking: call from a background thread. (tx, ty) is where the finger is on the photo, 0..1, or -1 when unknown;
+     * the subject under it is the one that gets lifted. Never returns null: when nothing clear is found the result has
+     * an empty mask ({@link Result#auto} false) and the caller opens the manual editor.
+     */
+    static Result cut(Context c, Media m, float tx, float ty) throws Exception {
+        Bitmap src = MediaSaver.load(c, m.uri, 1024);
+        String key = rawKey(m);
+        float[] raw = RAW.get(key);
+        // the model ships inside the APK or is downloaded by the app itself (only when downloads are allowed)
+        if (raw == null && (SegModel.ready(c) || SegModel.installBundled(c) || (Downloads.allowed(c) && tryDownload(c)))) {
+            try {
+                raw = SegModel.predict(c, src);
+                if (raw != null) RAW.put(key, raw);
+            } catch (Throwable ignored) {
+                raw = null;
             }
         }
-        Rect b = fg == null ? null : alphaBounds(fg);
-        if (b == null || !plausible(b, fg)) {
-            fg = edgeCut(src);
-            b = fg == null ? null : alphaBounds(fg);
-            if (b == null || !plausible(b, fg)) return null;
-        }
         Result r = new Result();
-        r.full = fg;
-        r.bounds = b;
+        r.src = src;
+        Bitmap mask = raw == null ? null : refine(src, raw, tx, ty);
+        if (mask != null) {
+            r.mask = mask;
+            r.full = compose(src, mask);
+            r.bounds = alphaBounds(r.full);
+        }
+        if (r.bounds == null || !plausible(r.bounds, r.full)) {
+            Bitmap edge = edgeCut(src);
+            Rect eb = edge == null ? null : alphaBounds(edge);
+            if (edge != null && eb != null && plausible(eb, edge)) {
+                r.mask = edge.extractAlpha();
+                r.full = edge;
+                r.bounds = eb;
+            } else {
+                r.mask = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ALPHA_8);
+                r.full = compose(src, r.mask);
+                r.bounds = null;
+                r.auto = false;
+                return r;
+            }
+        }
+        r.auto = true;
         return r;
     }
 
@@ -83,6 +148,60 @@ final class StickerLift {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Soft network mask -> sharp alpha at the photo's size: contrast curve, keep the subject under the finger (or the
+     * main one), fill small gaps, then a guided filter so the edge follows the real edge in the photo.
+     */
+    private static Bitmap refine(Bitmap src, float[] raw, float tx, float ty) {
+        final int n = SegModel.SIZE;
+        int w = src.getWidth(), h = src.getHeight();
+        float[] m = new float[n * n];
+        for (int i = 0; i < m.length; i++) {
+            float t = Math.max(0f, Math.min(1f, (raw[i] - 0.3f) / 0.4f));
+            m[i] = t * t * (3f - 2f * t);
+        }
+        MaskOps.Components cc = MaskOps.components(m, n, n, 0.5f);
+        if (cc.count == 0) return null;
+        MaskOps.keepOnly(m, cc, MaskOps.pick(cc, n, n, tx, ty), n, n, 3);
+        MaskOps.fillHoles(m, n, n, 0.5f, 1f, n * n / 250);
+
+        int long0 = Math.max(w, h);
+        int work = Math.min(640, long0);
+        float k = work / (float) long0;
+        int gw = Math.max(1, Math.round(w * k)), gh = Math.max(1, Math.round(h * k));
+        float[] up = MaskOps.resize(m, n, n, gw, gh);
+        Bitmap g = Bitmap.createScaledBitmap(src, gw, gh, true);
+        int[] px = new int[gw * gh];
+        g.getPixels(px, 0, gw, 0, 0, gw, gh);
+        if (g != src) g.recycle();
+        float[] guide = new float[gw * gh];
+        for (int i = 0; i < guide.length; i++) {
+            int p = px[i];
+            guide[i] = (0.299f * ((p >> 16) & 255) + 0.587f * ((p >> 8) & 255) + 0.114f * (p & 255)) / 255f;
+        }
+        float[] q = MaskOps.guided(guide, up, gw, gh, Math.max(4, work / 80), 2e-3f);
+        for (int i = 0; i < q.length; i++) {
+            float t = Math.max(0f, Math.min(1f, (q[i] - 0.35f) / 0.3f));
+            q[i] = t * t * (3f - 2f * t);
+        }
+        float[] big = gw == w && gh == h ? q : MaskOps.resize(q, gw, gh, w, h);
+        byte[] bytes = new byte[w * h];
+        for (int i = 0; i < bytes.length; i++) bytes[i] = (byte) Math.round(Math.max(0f, Math.min(1f, big[i])) * 255f);
+        Bitmap mask = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8);
+        mask.copyPixelsFromBuffer(ByteBuffer.wrap(bytes));
+        return mask;
+    }
+
+    static Bitmap compose(Bitmap src, Bitmap mask) {
+        Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        cv.drawBitmap(src, 0, 0, null);
+        Paint p = new Paint();
+        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        cv.drawBitmap(mask, 0, 0, p);
+        return out;
     }
 
     private static boolean plausible(Rect b, Bitmap bmp) {
@@ -164,7 +283,7 @@ final class StickerLift {
         q.add(i);
     }
 
-    private static Rect alphaBounds(Bitmap bmp) {
+    static Rect alphaBounds(Bitmap bmp) {
         int w = bmp.getWidth(), h = bmp.getHeight();
         int[] row = new int[w];
         int minX = w, minY = h, maxX = -1, maxY = -1;
@@ -182,8 +301,9 @@ final class StickerLift {
         return maxX < 0 ? null : new Rect(minX, minY, maxX + 1, maxY + 1);
     }
 
-    /** The finished sticker: cropped to the subject with a small margin, at most 1024px on the long side. */
-    private static Bitmap sticker(Result r) {
+    /** The finished sticker: cropped to the subject with a small margin, at most 1024px on the long side; null when empty. */
+    static Bitmap sticker(Result r) {
+        if (r.bounds == null) return null;
         int pad = 8;
         Rect b = new Rect(Math.max(0, r.bounds.left - pad), Math.max(0, r.bounds.top - pad),
                 Math.min(r.full.getWidth(), r.bounds.right + pad), Math.min(r.full.getHeight(), r.bounds.bottom + pad));
@@ -201,7 +321,7 @@ final class StickerLift {
         dir.mkdirs();
         File[] old = dir.listFiles();
         if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 3_600_000L) f.delete();
-        File f = new File(dir, "sticker_" + MediaSaver.stamp() + ".png");
+        File f = new File(dir, "sticker_" + MediaSaver.stamp() + "_" + System.nanoTime() % 100000 + ".png");
         try (FileOutputStream out = new FileOutputStream(f)) {
             bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
         }
@@ -220,12 +340,27 @@ final class StickerLift {
         private final LinearLayout menu;
         private boolean gone;
         private ValueAnimator pulse;
+        private StickerEditor editor;
+
+        private volatile Uri dragUri;
+        private volatile Bitmap shadowBmp;
+        private volatile int exportGen;
+        private boolean dragging, moved, downOnSubject;
+        private float downX, downY;
+        private final float slop;
+        private final Runnable holdDrag = new Runnable() {
+            @Override
+            public void run() {
+                if (downOnSubject && !dragging) startDrag();
+            }
+        };
 
         Layer(Activity a, Result r, RectF dest, Runnable onClose) {
             super(a);
             act = a;
             res = r;
             this.onClose = onClose;
+            slop = ViewConfiguration.get(a).getScaledTouchSlop();
             setClickable(true);
             dim = new View(a);
             dim.setBackgroundColor(0xCC000000);
@@ -233,6 +368,17 @@ final class StickerLift {
             addView(dim, new LayoutParams(-1, -1));
             cutView = new CutView(a, r.full, dest);
             addView(cutView, new LayoutParams(-1, -1));
+            cutView.setOnDragListener((v, ev) -> {
+                switch (ev.getAction()) {
+                    case DragEvent.ACTION_DRAG_STARTED:
+                        return true;
+                    case DragEvent.ACTION_DRAG_ENDED:
+                        onDragEnded(ev.getResult());
+                        return true;
+                    default:
+                        return false;
+                }
+            });
 
             menu = new LinearLayout(a);
             menu.setOrientation(LinearLayout.HORIZONTAL);
@@ -246,13 +392,13 @@ final class StickerLift {
             menu.addView(item(R.string.sticker_copy, () -> export(0)));
             menu.addView(item(R.string.sticker_share, () -> export(1)));
             menu.addView(item(R.string.sticker_save, () -> export(2)));
+            menu.addView(item(R.string.sticker_edit, this::edit));
             LayoutParams mp = new LayoutParams(-2, Ui.dp(a, 52), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             mp.bottomMargin = Ui.dp(a, 96);
             menu.setAlpha(0f);
             menu.setTranslationY(Ui.dp(a, 24));
             addView(menu, mp);
 
-            setOnClickListener(v -> dismiss());
             dim.animate().alpha(1f).setDuration(200).start();
             menu.animate().alpha(1f).translationY(0f).setStartDelay(160).setDuration(240).start();
             ValueAnimator pop = ValueAnimator.ofFloat(0f, 1f);
@@ -266,6 +412,11 @@ final class StickerLift {
             pulse.setRepeatCount(ValueAnimator.INFINITE);
             pulse.addUpdateListener(x -> cutView.setGlow((float) x.getAnimatedValue()));
             pulse.start();
+            prepareExport();
+            if (!Store.flag(a, "sticker_hint")) {
+                Store.setFlag(a, "sticker_hint", true);
+                Toast.makeText(a, R.string.sticker_hint, Toast.LENGTH_LONG).show();
+            }
         }
 
         private TextView item(int label, Runnable r) {
@@ -275,28 +426,135 @@ final class StickerLift {
             t.setTextSize(15);
             t.setSingleLine(true);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(Ui.dp(act, 16), 0, Ui.dp(act, 16), 0);
+            t.setPadding(Ui.dp(act, 14), 0, Ui.dp(act, 14), 0);
             Ui.press(act, t);
             t.setOnClickListener(v -> r.run());
             t.setLayoutParams(new LinearLayout.LayoutParams(-2, -1));
             return t;
         }
 
+        /** Builds the PNG that copy / share / drag hand out, off the main thread, so a drag can start the moment it is needed. */
+        private void prepareExport() {
+            dragUri = null;
+            shadowBmp = null;
+            final int gen = ++exportGen;
+            final Context app = act.getApplicationContext();
+            EXPORT.execute(() -> {
+                try {
+                    Bitmap st = sticker(res);
+                    if (st == null || gen != exportGen) return;
+                    Uri u = tempPng(app, st);
+                    float k = Math.min(1f, Ui.dp(app, 160) / (float) Math.max(st.getWidth(), st.getHeight()));
+                    Bitmap sh = k < 1f ? Bitmap.createScaledBitmap(st, Math.max(1, Math.round(st.getWidth() * k)),
+                            Math.max(1, Math.round(st.getHeight() * k)), true) : st;
+                    if (gen == exportGen) {
+                        shadowBmp = sh;
+                        dragUri = u;
+                    }
+                } catch (Throwable ignored) {
+                }
+            });
+        }
+
+        /** Hands the sticker to the system drag and drop: it can be dropped into any app that accepts images, even after leaving this one. */
+        boolean startDrag() {
+            Uri u = dragUri;
+            Bitmap sh = shadowBmp;
+            if (dragging || gone || editor != null || u == null || sh == null) return false;
+            ClipData clip = ClipData.newUri(act.getContentResolver(), "sticker", u);
+            int flags = View.DRAG_FLAG_GLOBAL | View.DRAG_FLAG_GLOBAL_URI_READ;
+            boolean ok;
+            try {
+                ok = cutView.startDragAndDrop(clip, new Shadow(cutView, sh), null, flags);
+            } catch (RuntimeException e) {
+                ok = false;
+            }
+            if (!ok) return false;
+            dragging = true;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            cutView.animate().alpha(0.25f).setDuration(140).start();
+            menu.animate().alpha(0f).setStartDelay(0).setDuration(140).start();
+            return true;
+        }
+
+        private void onDragEnded(boolean accepted) {
+            dragging = false;
+            if (gone) return;
+            if (accepted) {
+                dismiss();
+                return;
+            }
+            cutView.animate().alpha(1f).setDuration(160).start();
+            menu.animate().alpha(1f).setStartDelay(0).setDuration(160).start();
+        }
+
+        private void edit() {
+            if (editor != null || gone || !(getParent() instanceof ViewGroup)) return;
+            cutView.animate().alpha(0f).setDuration(120).start();
+            menu.animate().alpha(0f).setStartDelay(0).setDuration(120).start();
+            editor = StickerEditor.show(act, (ViewGroup) getParent(), res, false, changed -> {
+                editor = null;
+                if (gone) return;
+                if (changed) {
+                    cutView.setCut(res.full);
+                    prepareExport();
+                }
+                cutView.animate().alpha(1f).setDuration(180).start();
+                menu.animate().alpha(1f).setStartDelay(0).setDuration(180).start();
+            });
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getX();
+                    downY = e.getY();
+                    moved = false;
+                    downOnSubject = cutView.hits(downX, downY);
+                    if (downOnSubject) postDelayed(holdDrag, ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!moved && Math.hypot(e.getX() - downX, e.getY() - downY) > slop) {
+                        moved = true;
+                        removeCallbacks(holdDrag);
+                    }
+                    if (moved && downOnSubject && !dragging) startDrag();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    removeCallbacks(holdDrag);
+                    if (!moved && !dragging && !downOnSubject) dismiss();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    removeCallbacks(holdDrag);
+                    return true;
+                default:
+                    return super.onTouchEvent(e);
+            }
+        }
+
         /** mode 0 copy, 1 share, 2 save. */
         private void export(final int mode) {
             final Context app = act.getApplicationContext();
             final Handler ui = new Handler(Looper.getMainLooper());
+            final Uri ready = dragUri;
             new Thread(() -> {
                 int msg = 0;
                 Intent chooser = null;
                 try {
-                    Bitmap st = sticker(res);
                     if (mode == 2) {
+                        Bitmap st = sticker(res);
+                        if (st == null) throw new IllegalStateException("empty");
                         MediaSaver.savePicture(app, st, MediaSaver.PNG, 100, "Stickers", "STICKER_");
                         Library.reloadSoon(app);
                         msg = R.string.sticker_saved;
                     } else {
-                        Uri u = tempPng(app, st);
+                        Uri u = ready;
+                        if (u == null) {
+                            Bitmap st = sticker(res);
+                            if (st == null) throw new IllegalStateException("empty");
+                            u = tempPng(app, st);
+                        }
                         if (mode == 0) {
                             ClipboardManager cm = (ClipboardManager) app.getSystemService(Context.CLIPBOARD_SERVICE);
                             final Uri uu = u;
@@ -327,10 +585,20 @@ final class StickerLift {
             }).start();
         }
 
+        /** True while the manual editor is open on top of this layer (back closes the editor first). */
+        boolean closeEditor() {
+            if (editor == null) return false;
+            editor.cancel();
+            return true;
+        }
+
         void dismiss() {
             if (gone) return;
             gone = true;
+            removeCallbacks(holdDrag);
+            exportGen++;
             if (pulse != null) pulse.cancel();
+            if (editor != null) editor.cancel();
             animate().alpha(0f).setDuration(160).withEndAction(() -> {
                 if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
                 if (onClose != null) onClose.run();
@@ -338,11 +606,32 @@ final class StickerLift {
         }
     }
 
+    /** The picture of the dragged sticker. */
+    private static final class Shadow extends View.DragShadowBuilder {
+        private final Bitmap bmp;
+
+        Shadow(View v, Bitmap b) {
+            super(v);
+            bmp = b;
+        }
+
+        @Override
+        public void onProvideShadowMetrics(Point size, Point touch) {
+            size.set(bmp.getWidth(), bmp.getHeight());
+            touch.set(size.x / 2, size.y / 2);
+        }
+
+        @Override
+        public void onDrawShadow(Canvas canvas) {
+            canvas.drawBitmap(bmp, 0, 0, null);
+        }
+    }
+
     /** The subject drawn exactly over its place in the photo, with a soft white glow behind it. */
     private static final class CutView extends View {
-        private final Bitmap cut;
-        private final Bitmap glow;
-        private final int glowX, glowY;
+        private Bitmap cut;
+        private Bitmap glow;
+        private int glowX, glowY;
         private final RectF dest;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -350,15 +639,36 @@ final class StickerLift {
 
         CutView(Context c, Bitmap cut, RectF dest) {
             super(c);
-            this.cut = cut;
             this.dest = dest;
+            glowPaint.setColor(Color.WHITE);
+            setCut(cut);
+        }
+
+        void setCut(Bitmap b) {
+            cut = b;
             Paint blur = new Paint();
-            blur.setMaskFilter(new BlurMaskFilter(Math.max(6f, cut.getWidth() / 70f), BlurMaskFilter.Blur.NORMAL));
+            blur.setMaskFilter(new BlurMaskFilter(Math.max(6f, b.getWidth() / 70f), BlurMaskFilter.Blur.NORMAL));
             int[] off = new int[2];
-            glow = cut.extractAlpha(blur, off);
+            glow = b.extractAlpha(blur, off);
             glowX = off[0];
             glowY = off[1];
-            glowPaint.setColor(Color.WHITE);
+            invalidate();
+        }
+
+        /** Is there visible picture under this point (a forgiving finger-sized check)? */
+        boolean hits(float x, float y) {
+            if (dest.width() <= 0 || dest.height() <= 0) return false;
+            float px = (x - dest.left) / dest.width() * cut.getWidth();
+            float py = (y - dest.top) / dest.height() * cut.getHeight();
+            int reach = Math.max(6, cut.getWidth() / 60);
+            for (int dy = -reach; dy <= reach; dy += reach) {
+                for (int dx = -reach; dx <= reach; dx += reach) {
+                    int xx = Math.round(px) + dx, yy = Math.round(py) + dy;
+                    if (xx < 0 || yy < 0 || xx >= cut.getWidth() || yy >= cut.getHeight()) continue;
+                    if ((cut.getPixel(xx, yy) >>> 24) > 32) return true;
+                }
+            }
+            return false;
         }
 
         void setPop(float p) {

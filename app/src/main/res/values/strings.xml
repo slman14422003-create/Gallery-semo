@@ -442,4 +442,21 @@
     <string name="dl_blocked">التنزيل متوقف حسب إعدادات التنزيلات</string>
     <string name="dl_seg_busy">جارٍ التنزيل والتثبيت…</string>
     <string name="dl_seg_fail_msg">تعذّر تنزيل النموذج. تأكد من الاتصال بالإنترنت ومن المساحة الكافية ثم جرّب من جديد.</string>
+    <string name="sticker_edit">تعديل</string>
+    <string name="sticker_hint">اضغط مطولاً على العنصر واسحبه إلى أي تطبيق آخر، أو اختر تعديل لقصه بيدك</string>
+    <string name="st_undo">تراجع</string>
+    <string name="st_reset">إعادة</string>
+    <string name="st_done">تم</string>
+    <string name="st_hint_cut">ارسم بإصبعك حول الجزء الذي تريد قصه</string>
+    <string name="st_hint_auto">عدّل القص بالفرشاة أو الحبل. إصبعان للتكبير والتحريك</string>
+    <string name="st_size">الحجم</string>
+    <string name="st_lasso">قص حر</string>
+    <string name="st_lasso_add">إضافة منطقة</string>
+    <string name="st_lasso_erase">حذف منطقة</string>
+    <string name="st_brush_add">فرشاة +</string>
+    <string name="st_brush_erase">ممحاة</string>
+    <string name="st_box">مربع قص</string>
+    <string name="ocr_copy_all">نسخ الكل</string>
+    <string name="set_ocr_auto">التعرف التلقائي على النص</string>
+    <string name="set_ocr_auto_sub">يقرأ النص في الخلفية عند فتح الصورة ليصبح قابلاً للتحديد مباشرة دون الضغط على الزر</string>
 </resources>

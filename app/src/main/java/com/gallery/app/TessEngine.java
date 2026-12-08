@@ -95,6 +95,15 @@ final class TessEngine implements OcrEngine {
 
     @Override
     public OcrResult run(Context c, Bitmap src) throws Exception {
+        return run(c, src, true);
+    }
+
+    /** One quick pass, for the background reading of every photo that is opened. */
+    OcrResult runLight(Context c, Bitmap src) throws Exception {
+        return run(c, src, false);
+    }
+
+    private OcrResult run(Context c, Bitmap src, boolean thorough) throws Exception {
         Bitmap argb = src.getConfig() == Bitmap.Config.ARGB_8888 ? src : src.copy(Bitmap.Config.ARGB_8888, false);
         Bitmap big = OcrPrep.scaleUp(argb);
         Bitmap img = OcrPrep.enhance(big, false);
@@ -107,13 +116,22 @@ final class TessEngine implements OcrEngine {
             OcrResult first = pass(api, img, TessBaseAPI.PageSegMode.PSM_AUTO);
             parts.add(first);
             // a clear page is read in one pass; the extra passes (sparse text, inverted) only run when little was found
-            if (first.words.size() < 8) {
+            if (thorough && first.words.size() < 8) {
                 parts.add(pass(api, img, TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT));
                 Bitmap inv = OcrPrep.enhance(big, true);
                 try {
                     parts.add(pass(api, inv, TessBaseAPI.PageSegMode.PSM_AUTO));
                 } finally {
                     inv.recycle();
+                }
+                OcrResult sofar = OcrResult.merge(parts);
+                if (sofar.words.size() < 8) {                         // shadows / uneven light: compare each pixel with its surroundings
+                    Bitmap bw = OcrPrep.localBinarize(big);
+                    try {
+                        parts.add(pass(api, bw, TessBaseAPI.PageSegMode.PSM_AUTO));
+                    } finally {
+                        bw.recycle();
+                    }
                 }
             }
             return OcrResult.merge(parts);

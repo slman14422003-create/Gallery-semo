@@ -20,6 +20,7 @@ description: Progress log and architecture notes for the Gallery Studio Android 
 - AiTools.java (pure Java, no new dependencies): dehaze (dark channel prior), localTone (clarity + shadow lift), suggest (values for the AI button), straightenAngle (gradient orientation histogram), isDark (video black frames). EditState has dehaze/clarity/shadows; Renderer.color applies them before denoise/sharpen.
 - Image editor labelled Beta 4 (was 3): new sliders, "Auto straighten" chip in the Adjust tab.
 - Video editor labelled Beta 3 (was 2): tabbed tools (Edit, Speed, Filters, Adjust, Audio, Text and stickers, AI), speed 0.25x-4x (export uses Effects.createExperimentalSpeedChangingEffect, or SpeedChangeEffect when audio is muted or missing), volume via ChannelMixingAudioProcessor, fill/fit canvas (Presentation LAYOUT_SCALE_TO_FIT), 8 extra looks as fixed colour matrices (VideoFx.look), saturation/warmth sliders, text and emoji overlays (VideoFx.overlays, Media3 TextOverlay) that can be dragged on the live preview. Earlier Beta 2 content: AI chips (Enhance from a sampled frame, Low light, Dehaze presets, Smart trim of black ends via TrimBar.setRange).
+- Sticker / Live Text task: MaskOps (pure maths, testable on a JVM), StickerEditor, StickerLift.Layer drag-out, OcrLayer passive mode, Ocr quiet runs with disk cache (cacheDir/ocr). Auto Live Text setting key: ocr_auto.
 
 ## Notes / possible follow-ups
 - No network in the build sandbox, so no GitHub projects were pulled in; the algorithms were written from the published methods.
@@ -98,3 +99,4 @@ Task: Settings > Downloads and engines
 Fix: subject model download failed from Settings
 - Cause: the first segmenter call fails with "waiting for the module to be downloaded" while Google Play services fetches the model, and warmUp treated that as a failure. StickerLift.warmUp now retries for up to 4 minutes while the error is a wait (TimeoutException / MlKitException.UNAVAILABLE / message), gives up at once on any other error. DownloadsActivity shows "downloading" in the row and, on failure, a dialog with the real exception text.
 - Not compiled here.
+- Check on a device: drag-out into WhatsApp / Messages / Gboard targets, auto Live Text battery cost on large photo sets, guided-filter edge quality on hair, brush feel on the editor. tessdata_best for Arabic would read better but is much slower and larger, not enabled.

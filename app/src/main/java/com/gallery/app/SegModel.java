@@ -2,10 +2,6 @@ package com.gallery.app;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -35,7 +31,7 @@ final class SegModel {
     private static final String NAME = "u2netp.onnx";
     private static final long EXPECTED = 4_574_861L;
     private static final long MAX_BYTES = 12L << 20;
-    private static final int SIZE = 320;
+    static final int SIZE = 320;
 
     private static final Object LOCK = new Object();
     private static OrtSession session;
@@ -152,12 +148,11 @@ final class SegModel {
     }
 
     /**
-     * Blocking. Returns the picture with everything except the main subject made transparent (same size as src),
-     * or null when the model is not installed.
+     * Blocking. Runs the network on the picture (scaled to SIZE x SIZE) and returns the soft subject mask, one value
+     * per cell in 0..1, row by row, or null when the model is not installed.
      */
-    static Bitmap cut(Context c, Bitmap src) throws Exception {
+    static float[] predict(Context c, Bitmap src) throws Exception {
         if (!ready(c) && !installBundled(c)) return null;
-        int w = src.getWidth(), h = src.getHeight();
         Bitmap small = Bitmap.createScaledBitmap(src, SIZE, SIZE, true);
         int[] px = new int[SIZE * SIZE];
         small.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE);
@@ -206,21 +201,7 @@ final class SegModel {
             if (v > hi) hi = v;
         }
         float span = Math.max(1e-6f, hi - lo);
-        int[] alpha = new int[plane];
-        for (int i = 0; i < plane; i++) {
-            float t = (mask[i] - lo) / span;
-            t = Math.max(0f, Math.min(1f, (t - 0.3f) / 0.4f));   // smoothstep: crisp edge, soft transition
-            t = t * t * (3f - 2f * t);
-            alpha[i] = ((int) (t * 255f)) << 24;
-        }
-        Bitmap mb = Bitmap.createBitmap(alpha, SIZE, SIZE, Bitmap.Config.ARGB_8888);
-        Bitmap big = Bitmap.createScaledBitmap(mb, w, h, true);
-        mb.recycle();
-        Bitmap out = src.copy(Bitmap.Config.ARGB_8888, true);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        new Canvas(out).drawBitmap(big, 0, 0, p);
-        big.recycle();
-        return out;
+        for (int i = 0; i < plane; i++) mask[i] = (mask[i] - lo) / span;
+        return mask;
     }
 }

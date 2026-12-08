@@ -1,5 +1,25 @@
 Task log (kept per task so edits are easy to follow)
 
+Task: better subject cut-out, manual cut, drag to other apps, automatic Live Text
+- MaskOps (new, pure Java, tested on a desktop JVM): box filter, guided filter, connected components, subject picking,
+  hole filling, bilinear resize, local threshold.
+- SegModel.predict returns the raw soft mask; StickerLift keeps it per photo (prepare() runs it in the background while a
+  photo is open, so the long press is instant), keeps only the subject under the finger (or the main one), fills small gaps
+  and snaps the edge to the photo with a guided filter. Result now carries src + ALPHA_8 mask for editing.
+- StickerEditor (new): free lasso cut, lasso add / remove, brush add / erase (size slider), crop box, undo, reset, two-finger
+  zoom and pan, faint ghost of what was removed. Opens from "Edit" in the lifted-subject menu, or straight away when no subject is found.
+- Drag out: the lifted subject can be held and dragged (system drag and drop, global + URI read grant) into any app, also after
+  leaving this one; the finger that made the long press can keep moving and starts the drag. PNG for the drag is prepared in the background.
+- PhotoView: long press reports where on the photo it happened, text has priority over the sticker, drag-out hook.
+- Live Text: with "Automatic text recognition" (Settings, on by default) the text of every opened photo is read in the background
+  (local engines only, one quick Tesseract pass, results cached on disk including "no text"), becomes selectable by long press at once,
+  a soft light sweeps over it, the Live Text button pops in only when text exists, one tap highlights and selects everything with Copy.
+  OcrLayer: passive mode, magnifier and haptic tick while dragging handles. "Copy all" added to the selection menu.
+- OCR quality: extra Tesseract pass on a locally thresholded copy (shadows / uneven light) when the other passes find little text.
+- ViewerActivity: back clears a text selection first; layers, jobs and callbacks released in onDestroy.
+- Strings: sticker_edit, sticker_hint, st_* (editor), ocr_copy_all, set_ocr_auto(+_sub) (ar + en).
+Not compiled in this environment: syntax parse of all 113 Java files passed, MaskOps tests pass; build through the workflow and test on a device.
+
 Task: video player fails on large / old files ("Cannot play this file")
 - PlayerActivity: recovery chain on any playback error, resuming at the last good position:
   ExoPlayer -> VLC hardware -> VLC software -> one retry 8s further on (damaged stretch) -> dialog.

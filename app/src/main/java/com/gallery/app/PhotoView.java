@@ -10,6 +10,7 @@ import android.util.AttributeSet;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 
 import androidx.appcompat.widget.AppCompatImageView;
@@ -18,6 +19,16 @@ import androidx.appcompat.widget.AppCompatImageView;
 public class PhotoView extends AppCompatImageView {
     public interface TapListener {
         void onTap();
+    }
+
+    /** Long press on the picture; (nx, ny) is the finger position on the picture, 0..1 (-1 when outside it). */
+    public interface LongListener {
+        void onLong(float nx, float ny);
+    }
+
+    /** Called while a finger that is still down after a long press moves away: start a system drag. Returns true once started. */
+    public interface DragOut {
+        boolean start();
     }
 
     private static final float MAX_ZOOM = 8f;
@@ -29,7 +40,10 @@ public class PhotoView extends AppCompatImageView {
     private ValueAnimator zoomAnim;
     private ValueAnimator insAnim;
     private TapListener tap;
-    private Runnable longListener;
+    private LongListener longListener;
+    private DragOut dragOut;
+    private boolean fingerDown;
+    private float lastX, lastY, armX, armY;
     private OcrLayer layer;
     private boolean layerActive;
     private final ScaleGestureDetector scaleDetector;
@@ -67,7 +81,10 @@ public class PhotoView extends AppCompatImageView {
 
             @Override
             public void onLongPress(MotionEvent e) {
-                if (longListener != null && !layerActive && !scaleDetector.isInProgress()) longListener.run();
+                if (longListener == null || layerActive || scaleDetector.isInProgress()) return;
+                if (layer != null && layer.isOverText(e.getX(), e.getY())) return;
+                float[] f = toFraction(e.getX(), e.getY());
+                longListener.onLong(f == null ? -1f : f[0], f == null ? -1f : f[1]);
             }
 
             @Override
@@ -104,8 +121,33 @@ public class PhotoView extends AppCompatImageView {
     }
 
     /** Long press on the picture (lifting the subject as a sticker). */
-    public void setLongListener(Runnable r) {
+    public void setLongListener(LongListener r) {
         longListener = r;
+    }
+
+    /** True while a finger is down on the picture. */
+    public boolean isFingerDown() {
+        return fingerDown;
+    }
+
+    /** After a long press: if the finger that is still down moves away, run this to start dragging the lifted subject out of the app. */
+    public void armDragOut(DragOut d) {
+        dragOut = d;
+        armX = lastX;
+        armY = lastY;
+    }
+
+    /** Point of the view as a fraction of the picture (0..1), or null when it is outside the picture. */
+    float[] toFraction(float x, float y) {
+        Drawable d = getDrawable();
+        if (d == null || d.getIntrinsicWidth() <= 0 || d.getIntrinsicHeight() <= 0) return null;
+        Matrix inv = new Matrix();
+        if (!matrix.invert(inv)) return null;
+        float[] pt = {x, y};
+        inv.mapPoints(pt);
+        float fx = pt[0] / d.getIntrinsicWidth(), fy = pt[1] / d.getIntrinsicHeight();
+        if (fx < 0f || fx > 1f || fy < 0f || fy > 1f) return null;
+        return new float[]{fx, fy};
     }
 
     public void setTapListener(TapListener l) {
@@ -257,6 +299,22 @@ public class PhotoView extends AppCompatImageView {
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         int act = ev.getActionMasked();
+        if (act == MotionEvent.ACTION_DOWN) {
+            fingerDown = true;
+            dragOut = null;
+        }
+        lastX = ev.getX();
+        lastY = ev.getY();
+        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+            fingerDown = false;
+            dragOut = null;
+        }
+        if (dragOut != null && act == MotionEvent.ACTION_MOVE
+                && Math.hypot(ev.getX() - armX, ev.getY() - armY) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+            if (dragOut.start()) dragOut = null;
+            return true;
+        }
+        if (dragOut != null) return true;
         if (layer != null) {
             if (act == MotionEvent.ACTION_DOWN) layerActive = false;
             if (layer.onTouch(ev)) {

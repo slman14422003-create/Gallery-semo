@@ -35,6 +35,27 @@ final class OcrPrep {
         return out;
     }
 
+    /** Black ink on white paper by comparing every pixel with its neighbourhood: copes with shadows and uneven light. */
+    static Bitmap localBinarize(Bitmap src) {
+        int w = src.getWidth(), h = src.getHeight();
+        float k = Math.min(1f, 2400f / Math.max(w, h));
+        Bitmap s = k < 1f ? Bitmap.createScaledBitmap(src, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), true) : src;
+        int sw = s.getWidth(), sh = s.getHeight();
+        int[] px = new int[sw * sh];
+        s.getPixels(px, 0, sw, 0, 0, sw, sh);
+        if (s != src) s.recycle();
+        int[] gray = new int[px.length];
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            gray[i] = (Color.red(c) * 77 + Color.green(c) * 151 + Color.blue(c) * 28) >> 8;
+        }
+        int[] bw = MaskOps.localThreshold(gray, sw, sh, 4, Math.max(24, Math.max(sw, sh) / 40), 0.12f);
+        for (int i = 0; i < px.length; i++) px[i] = bw[i] == 0 ? 0xFF000000 : 0xFFFFFFFF;
+        Bitmap out = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, sw, 0, 0, sw, sh);
+        return out;
+    }
+
     private static int[] levels(Bitmap src) {
         int w = src.getWidth(), h = src.getHeight();
         float k = Math.min(1f, 256f / Math.max(w, h));
