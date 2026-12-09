@@ -32,6 +32,10 @@ interface PlayerEngine {
         void onVideoSize(int w, int h);
 
         void onTracksChanged();
+
+        /** The first picture of the file reached the screen (the poster cover can fade out). */
+        default void onFirstFrame() {
+        }
     }
 
     String name();
@@ -68,6 +72,15 @@ interface PlayerEngine {
     void selectText(int idx);
 
     void addSubtitle(Uri uri, String ext);
+
+    /** True when seeking while the scrubber is dragged is cheap enough to show the picture live. */
+    default boolean liveScrub() {
+        return false;
+    }
+
+    /** Called when a scrubber drag starts / ends (the engine may pick fast, approximate seeks while dragging). */
+    default void setScrubbing(boolean on) {
+    }
 
     void release();
 }

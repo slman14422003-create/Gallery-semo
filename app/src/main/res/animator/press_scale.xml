@@ -3,30 +3,30 @@
     <item android:state_pressed="true">
         <set android:ordering="together">
             <objectAnimator
-                android:duration="90"
-                android:interpolator="@android:interpolator/decelerate_cubic"
+                android:duration="100"
+                android:interpolator="@interpolator/ios_out"
                 android:propertyName="scaleX"
-                android:valueTo="0.96"
+                android:valueTo="0.95"
                 android:valueType="floatType" />
             <objectAnimator
-                android:duration="90"
-                android:interpolator="@android:interpolator/decelerate_cubic"
+                android:duration="100"
+                android:interpolator="@interpolator/ios_out"
                 android:propertyName="scaleY"
-                android:valueTo="0.96"
+                android:valueTo="0.95"
                 android:valueType="floatType" />
         </set>
     </item>
     <item>
         <set android:ordering="together">
             <objectAnimator
-                android:duration="340"
-                android:interpolator="@android:interpolator/overshoot"
+                android:duration="360"
+                android:interpolator="@interpolator/ios_back"
                 android:propertyName="scaleX"
                 android:valueTo="1"
                 android:valueType="floatType" />
             <objectAnimator
-                android:duration="340"
-                android:interpolator="@android:interpolator/overshoot"
+                android:duration="360"
+                android:interpolator="@interpolator/ios_back"
                 android:propertyName="scaleY"
                 android:valueTo="1"
                 android:valueType="floatType" />

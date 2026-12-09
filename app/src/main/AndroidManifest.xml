@@ -89,6 +89,7 @@
         <activity
             android:name=".PlayerActivity"
             android:exported="false"
+            android:theme="@style/ViewerTheme"
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"

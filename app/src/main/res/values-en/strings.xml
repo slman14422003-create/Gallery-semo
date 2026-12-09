@@ -454,4 +454,5 @@
     <string name="ocr_copy_all">Copy all</string>
     <string name="set_ocr_auto">Automatic text recognition</string>
     <string name="set_ocr_auto_sub">Reads the text in the background when a photo opens, so it can be selected right away without pressing the button</string>
+    <string name="skip_seconds">%d sec</string>
 </resources>

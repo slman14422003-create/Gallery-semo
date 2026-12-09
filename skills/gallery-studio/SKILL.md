@@ -100,3 +100,12 @@ Fix: subject model download failed from Settings
 - Cause: the first segmenter call fails with "waiting for the module to be downloaded" while Google Play services fetches the model, and warmUp treated that as a failure. StickerLift.warmUp now retries for up to 4 minutes while the error is a wait (TimeoutException / MlKitException.UNAVAILABLE / message), gives up at once on any other error. DownloadsActivity shows "downloading" in the row and, on failure, a dialog with the real exception text.
 - Not compiled here.
 - Check on a device: drag-out into WhatsApp / Messages / Gboard targets, auto Live Text battery cost on large photo sets, guided-filter edge quality on hair, brush feel on the editor. tessdata_best for Arabic would read better but is much slower and larger, not enabled.
+
+Task: iOS 27 video player (animation, smoothness, fixes)
+- PlayerActivity runs on ViewerTheme (translucent). Layers in root: scrim (own black backdrop, alpha animated), stage (video + poster, zoom / drag / corner outline), gestures view, controls group (dim, top, centre, bottom), then skipRipple, hud pill, speed pill, brightness pill (left), volume pill (right), spinner, lock button. Never put a flat black background on the root: the screen underneath must show while closing.
+- All motion uses IosSpring (SMOOTH no overshoot, SNAPPY, BOUNCY) or PlayerFx.EASE_*; never use alpha with an overshooting spring directly (PlayerFx.pop and applyCtrl clamp it).
+- Controls: setControls(boolean) drives one ValueAnimator (ctrlP 0..1); applyCtrl(p) is the only place that positions the group. kickProgress() paints the scrubber and times (call it after any seek or state change); the frame loop runs only while playing with controls visible.
+- Closing: closeAnimated() (back arrow) and the swipe-down gesture (axis 5, middle third of the screen) end in runAway() then Motion.finishNow; the system back goes through finish() with player_close_exit. beginClose() must run before either so playback pauses and gestures stop.
+- Poster: loadPoster() uses the same Glide request as the viewer pager so it hits the memory cache; hidePoster() runs on the first frame (500ms fallback after playing starts).
+- Engines: PlayerEngine.Callback.onFirstFrame, liveScrub, setScrubbing (Exo CLOSEST_SYNC while dragging).
+- Not compiled here: verify on a device the SurfaceView during the dismiss drag, glass look, API below 31 corner clipping, and that the viewer underneath is visible while the player closes.

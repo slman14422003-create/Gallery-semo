@@ -459,4 +459,5 @@
     <string name="ocr_copy_all">نسخ الكل</string>
     <string name="set_ocr_auto">التعرف التلقائي على النص</string>
     <string name="set_ocr_auto_sub">يقرأ النص في الخلفية عند فتح الصورة ليصبح قابلاً للتحديد مباشرة دون الضغط على الزر</string>
+    <string name="skip_seconds">%d ثانية</string>
 </resources>

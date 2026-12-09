@@ -68,6 +68,7 @@ final class VlcEngine implements PlayerEngine {
                     break;
                 case MediaPlayer.Event.Vout:
                     this.cb.onVideoSize(0, 0);
+                    this.cb.onFirstFrame();
                     break;
                 default:
                     break;

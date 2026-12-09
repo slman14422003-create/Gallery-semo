@@ -21,6 +21,7 @@ import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.ui.SubtitleView;
 
 import java.util.ArrayList;
@@ -71,6 +72,11 @@ final class ExoEngine implements PlayerEngine {
                     if (state == Player.STATE_READY) ExoEngine.this.cb.onReady();
                     if (state == Player.STATE_ENDED) ExoEngine.this.cb.onEnded();
                 }
+            }
+
+            @Override
+            public void onRenderedFirstFrame() {
+                ExoEngine.this.cb.onFirstFrame();
             }
 
             @Override
@@ -161,6 +167,13 @@ final class ExoEngine implements PlayerEngine {
     @Override public void seekTo(long ms) { player.seekTo(Math.max(0, ms)); }
 
     @Override public void setSpeed(float s) { player.setPlaybackSpeed(s); }
+
+    @Override public boolean liveScrub() { return true; }
+
+    @Override
+    public void setScrubbing(boolean on) {
+        player.setSeekParameters(on ? SeekParameters.CLOSEST_SYNC : SeekParameters.EXACT);
+    }
 
     @Override public void setLooping(boolean b) { player.setRepeatMode(b ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF); }
 

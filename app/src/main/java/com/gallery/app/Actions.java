@@ -62,7 +62,7 @@ final class Actions {
     static void play(Activity a, List<Media> list, int index) {
         Library.setSession(list, index);
         a.startActivity(new Intent(a, PlayerActivity.class));
-        Motion.legacy(a, R.anim.viewer_open_enter, R.anim.hold);
+        Motion.legacy(a, R.anim.none, R.anim.hold);
     }
 
     static void edit(Activity a, Media m) {
