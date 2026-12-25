@@ -21,15 +21,15 @@ import android.widget.TextView;
 
 
 /**
- * iOS 26 floating tab bar: a glass capsule with two tabs (Library, Collections) and a separate round
- * search button next to it. With a {@link GlassSource} the bar floats over the content (the photos scroll
+ * iOS 27 floating tab bar: one glass capsule with three tabs (Library, Collections, Search). The selection is a glass
+ * lens: press it and it swells out of the bar into a bubble that magnifies what is behind it. With a {@link GlassSource} the bar floats over the content (the photos scroll
  * underneath and are blurred through the glass); without one (Settings) it is a plain capsule at the bottom.
  * Settings is not a tab: it is the round button in the Collections header.
  */
 final class NavBar {
     static final int PHOTOS = 0, ALBUMS = 1, SEARCH = 2, SETTINGS = 3;
-    private static final int TABS = 2;      // capsule tabs
-    private static final int COUNT = 3;     // capsule tabs + search button
+    private static final int TABS = 3;      // capsule tabs: Library, Collections, Search (iOS 27 puts search back inside the bar)
+    private static final int COUNT = 3;
     private static final long DURATION = 240;
     private static final ArgbEvaluator ARGB = new ArgbEvaluator();
 
@@ -125,15 +125,21 @@ final class NavBar {
         if (target != null) {
             GlassPanel g = new GlassPanel(a);
             Glass.apply(g, target, -1, Glass.overlay(a));
+            g.clipContent(false);                      // the lens may grow out of the bar
             capsule = g;
         } else {
             capsule = new FrameLayout(a);
             capsule.setBackgroundResource(R.drawable.bg_nav_float);
         }
+        capsule.setClipChildren(false);
         capsule.setElevation(Ui.dp(a, 10));
         capsule.setTag(R.id.tag_no_elastic, Boolean.TRUE);   // the capsule has its own drag-the-highlight touch handling
-        thumb = new View(a);
-        thumb.setBackgroundResource(R.drawable.bg_nav_pill);
+        if (target != null) {
+            thumb = Glass.thumb(a, target);
+        } else {
+            thumb = new View(a);
+            thumb.setBackgroundResource(R.drawable.bg_nav_pill);
+        }
         thumb.setAlpha(0f);
         capsule.addView(thumb, new FrameLayout.LayoutParams(Ui.dp(a, 80), Ui.dp(a, 54), Gravity.LEFT | Gravity.TOP));
         capsule.addView(bar, new FrameLayout.LayoutParams(-1, -1));
@@ -172,29 +178,6 @@ final class NavBar {
             icons[i] = icon;
             names[i] = t;
         }
-
-        // detached round search button
-        FrameLayout circle;
-        if (target != null) {
-            GlassPanel g = new GlassPanel(a);
-            Glass.apply(g, target, -1, Glass.overlay(a));
-            circle = g;
-        } else {
-            circle = new FrameLayout(a);
-            circle.setBackgroundResource(R.drawable.bg_nav_circle);
-        }
-        circle.setElevation(Ui.dp(a, 10));
-        circle.setContentDescription(a.getString(labelRes[SEARCH]));
-        ImageView si = new ImageView(a);
-        si.setImageResource(iconRes[SEARCH]);
-        si.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        circle.addView(si, new FrameLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 26), Gravity.CENTER));
-        hook(circle, SEARCH);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(a, 64), Ui.dp(a, 64));
-        cp.setMarginStart(Ui.dp(a, 10));
-        row.addView(circle, cp);
-        items[SEARCH] = circle;
-        icons[SEARCH] = si;
     }
 
     private void hook(View v, final int idx) {
@@ -277,13 +260,10 @@ final class NavBar {
     private void moveThumb(int from, int to, boolean animate) {
         thumb.animate().cancel();
         thumbAnimating = false;
-        if (to < 0 || to >= TABS) {                      // search is selected: the highlight fades away
-            if (animate) thumb.animate().alpha(0f).scaleX(1f).scaleY(1f).setDuration(160).start();
-            else {
-                thumb.setAlpha(0f);
-                thumb.setScaleX(1f);
-                thumb.setScaleY(1f);
-            }
+        liftTo(0f, animate);
+        if (to < 0 || to >= TABS) {                      // settings is open (not a tab): the lens fades away
+            if (animate) thumb.animate().alpha(0f).setDuration(160).start();
+            else thumb.setAlpha(0f);
             return;
         }
         View it = items[to];
@@ -294,25 +274,46 @@ final class NavBar {
         if (!animate) {
             thumb.setTranslationX(tx);
             thumb.setAlpha(1f);
-            thumb.setScaleX(1f);
-            thumb.setScaleY(1f);
             return;
         }
         if (!wasShown) {
-            thumb.setTranslationX(tx);                   // coming from search: fade in on the spot
+            thumb.setTranslationX(tx);                   // appearing: fade in on the spot
             thumb.setAlpha(0f);
-            thumb.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).start();
+            thumb.animate().alpha(1f).setDuration(200).start();
             return;
         }
         thumbAnimating = true;
-        thumb.animate().translationX(tx).alpha(1f).scaleX(1f).scaleY(1f).setDuration(380)
+        thumb.animate().translationX(tx).alpha(1f).setDuration(380)
                 .setInterpolator(new OvershootInterpolator(0.9f))
                 .withEndAction(() -> thumbAnimating = false).start();
     }
 
-    private void lift(boolean up) {
-        thumb.animate().scaleX(up ? 1.08f : 1f).scaleY(up ? 1.1f : 1f).setDuration(up ? 160 : 260)
-                .setInterpolator(new DecelerateInterpolator(1.5f)).start();
+    private float liftP;
+    private ValueAnimator liftAnim;
+
+    /** 0 = lens at rest in its tab, 1 = lens pressed: swollen into a bubble that magnifies what is behind it. */
+    private void liftTo(float to, boolean animate) {
+        if (liftAnim != null) liftAnim.cancel();
+        if (!animate) {
+            setLift(to);
+            return;
+        }
+        liftAnim = ValueAnimator.ofFloat(liftP, to);
+        liftAnim.setDuration(to > liftP ? 360 : 320);
+        liftAnim.setInterpolator(new OvershootInterpolator(to > liftP ? 2.0f : 1.4f));
+        liftAnim.addUpdateListener(v -> setLift((Float) v.getAnimatedValue()));
+        liftAnim.start();
+    }
+
+    private void liftTo(float to) {
+        liftTo(to, true);
+    }
+
+    private void setLift(float p) {
+        liftP = p;
+        thumb.setScaleX(1f + 0.26f * p);
+        thumb.setScaleY(1f + 0.55f * p);
+        if (thumb instanceof GlassPanel) ((GlassPanel) thumb).backdropAlpha(Math.min(1f, p * 1.4f));
     }
 
     private int indexAt(float centerX) {
@@ -344,7 +345,7 @@ final class NavBar {
                 if (selected >= 0 && selected < TABS) {
                     thumb.animate().cancel();
                     thumbAnimating = false;
-                    lift(true);
+                    liftTo(1f);
                 }
                 return true;
             case MotionEvent.ACTION_MOVE: {
@@ -358,7 +359,8 @@ final class NavBar {
                     if (thumb.getAlpha() < 0.5f) {      // search was selected: the highlight appears under the finger
                         thumb.setTranslationX(Math.max(thumbMin, Math.min(thumbMax, x - thumb.getWidth() / 2f)));
                     }
-                    thumb.animate().alpha(1f).scaleX(1.08f).scaleY(1.1f).setDuration(140).start();
+                    thumb.animate().alpha(1f).setDuration(140).start();
+                    liftTo(1f);
                 }
                 if (dragging) {
                     float tx = Math.max(thumbMin, Math.min(thumbMax, x - thumb.getWidth() / 2f));

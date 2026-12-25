@@ -52,6 +52,10 @@ final class GlassPanel extends FrameLayout {
     private Object lens;
     private int lensQuality = -1;
     private int flatAlpha = 0xE0;
+    private float backdropAlpha = 1f;
+    private float lensBoost = 1f;
+    private boolean clipOutline = true;
+    private final android.graphics.Path clipPath = new android.graphics.Path();
 
     private final ViewTreeObserver.OnPreDrawListener preDraw = new ViewTreeObserver.OnPreDrawListener() {
         @Override
@@ -152,6 +156,38 @@ final class GlassPanel extends FrameLayout {
         return this;
     }
 
+    /** How much of the backdrop (the lens) shows: 0 = only tint, sheen and rim; 1 = the full glass. */
+    GlassPanel backdropAlpha(float a) {
+        float v = Math.max(0f, Math.min(1f, a));
+        if (backdropAlpha != v) {
+            backdropAlpha = v;
+            invalidate();
+        }
+        return this;
+    }
+
+    /** Strength of the edge refraction (1 = normal). */
+    GlassPanel lensBoost(float v) {
+        if (lensBoost != v) {
+            lensBoost = v;
+            effectDirty = true;
+            invalidate();
+        }
+        return this;
+    }
+
+    /**
+     * false lets the content (and a scaled-up copy of this panel) overflow the rounded shape: the glass then clips
+     * itself while drawing instead of clipping its children to the outline.
+     */
+    GlassPanel clipContent(boolean on) {
+        clipOutline = on;
+        setClipToOutline(on);
+        setClipChildren(on);
+        invalidate();
+        return this;
+    }
+
     GlassPanel flatAlpha(int a) {
         flatAlpha = a;
         invalidate();
@@ -241,23 +277,34 @@ final class GlassPanel extends FrameLayout {
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0 || hollow()) return;
+        float r = radius(w, h);
+        if (!clipOutline) {
+            canvas.save();
+            clipPath.reset();
+            clipPath.addRoundRect(0f, 0f, w, h, r, r, android.graphics.Path.Direction.CW);
+            canvas.clipPath(clipPath);
+        }
         GlassSource src = source;
         RenderNode srcNode = src != null ? src.node : null;
         boolean live = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && node != null && srcNode != null
                 && LiquidGlass.liveBlur() && canvas.isHardwareAccelerated();
+        int baseAlpha = tint >>> 24;
         if (live) {
-            drawBackdrop(canvas, src, srcNode, w, h);
-            tintPaint.setColor(tint);
+            if (backdropAlpha > 0.01f) drawBackdrop(canvas, src, srcNode, w, h);
+            int a = Math.min(0xF7, Math.round(baseAlpha * LiquidGlass.tintScale()));
+            tintPaint.setColor((tint & 0x00FFFFFF) | (a << 24));
         } else {
-            tintPaint.setColor((tint & 0x00FFFFFF) | (flatAlpha << 24));
+            // no live backdrop: a little stronger so labels stay readable, never the old near-opaque black
+            int a = Math.min(flatAlpha, Math.round(baseAlpha * LiquidGlass.tintScale() * 1.5f) + 0x20);
+            tintPaint.setColor((tint & 0x00FFFFFF) | (a << 24));
         }
         canvas.drawRect(0f, 0f, w, h, tintPaint);
         if (liquid && LiquidGlass.quality() != LiquidGlass.QUALITY_FLAT) {
-            float r = radius(w, h);
             canvas.drawRect(0f, 0f, w, h * 0.6f, sheenPaint);
             canvas.drawRoundRect(rimRect, r, r, rimPaint);
             canvas.drawRoundRect(rimRect, r, r, hairPaint);
         }
+        if (!clipOutline) canvas.restore();
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
@@ -270,6 +317,7 @@ final class GlassPanel extends FrameLayout {
         lastSrcX = srcLoc[0];
         lastSrcY = srcLoc[1];
         n.setPosition(0, 0, w, h);
+        n.setAlpha(backdropAlpha);
         if (effectDirty || effectEpoch != LiquidGlass.epoch()) {
             effectDirty = false;
             effectEpoch = LiquidGlass.epoch();
@@ -290,7 +338,7 @@ final class GlassPanel extends FrameLayout {
     @RequiresApi(Build.VERSION_CODES.S)
     private RenderEffect buildEffect(int w, int h) {
         boolean full = LiquidGlass.quality() == LiquidGlass.QUALITY_FULL;
-        float blur = Math.max(1f, blurDp * density * (full ? 1f : 0.75f));
+        float blur = Math.max(1f, blurDp * density * LiquidGlass.blurScale() * (full ? 1f : 0.75f));
         ColorMatrix saturate = new ColorMatrix();
         saturate.setSaturation(1.5f);
         RenderEffect frost = RenderEffect.createBlurEffect(blur, blur,
@@ -327,7 +375,7 @@ final class GlassPanel extends FrameLayout {
             shader.setFloatUniform("size", (float) w, (float) h);
             shader.setFloatUniform("radius", p.radius(w, h));
             shader.setFloatUniform("refractionHeight", 24f * p.density);
-            shader.setFloatUniform("refractionAmount", -24f * p.density);
+            shader.setFloatUniform("refractionAmount", -24f * p.density * p.lensBoost);
             shader.setFloatUniform("depthEffect", 1f);
             if (full) shader.setFloatUniform("chromaticAberration", 1f);
             return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader, "content"), frost);

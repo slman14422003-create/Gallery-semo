@@ -459,7 +459,7 @@ public class ViewerActivity extends BaseActivity {
         liveBtn.setScaleType(ImageView.ScaleType.CENTER);
         GradientDrawable lg = new GradientDrawable();
         lg.setShape(GradientDrawable.OVAL);
-        lg.setColor(0x80000000);
+        lg.setColor(0x40000000);
         liveBtn.setBackground(lg);
         liveBtn.setContentDescription(getString(R.string.live_text));
         Ui.press(this, liveBtn);
@@ -501,14 +501,14 @@ public class ViewerActivity extends BaseActivity {
         updatePageInsets(false);
     }
 
-    // The photo keeps the same size and position whether the bars are shown or hidden (they just fade),
-    // like the iPhone: no jump when you tap to hide them.
+    // The photo / video fits the whole screen, edge to edge, like the system gallery: the glass bars float over it
+    // (they just fade), so nothing moves when you tap to hide them and the quality is untouched.
     private int insetTop() {
-        return topH;
+        return 0;
     }
 
     private int insetBottom() {
-        return bottomH;
+        return 0;
     }
 
     private void updatePageInsets(boolean animate) {
@@ -1539,8 +1539,8 @@ public class ViewerActivity extends BaseActivity {
             pl.setPadding(pad + Ui.dp(parent.getContext(), 3), pad, pad, pad);
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
-            g.setColor(0x99000000);
-            g.setStroke(Ui.dp(parent.getContext(), 2), 0xAAFFFFFF);
+            g.setColor(0x38FFFFFF);
+            g.setStroke(Math.max(1, Ui.dp(parent.getContext(), 1)), 0x80FFFFFF);
             pl.setBackground(g);
             f.addView(pl, new FrameLayout.LayoutParams(Ui.dp(parent.getContext(), 84), Ui.dp(parent.getContext(), 84), Gravity.CENTER));
             return new VH(f, p, post, pl);

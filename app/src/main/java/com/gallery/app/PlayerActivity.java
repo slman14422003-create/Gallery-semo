@@ -277,7 +277,7 @@ public class PlayerActivity extends BaseActivity {
         root.addView(controls, new FrameLayout.LayoutParams(-1, -1));
         // iPhone video: the picture is dimmed while the controls are up
         dim = new View(this);
-        dim.setBackgroundColor(0x52000000);
+        dim.setBackgroundColor(0x29000000);
         controls.addView(dim, new FrameLayout.LayoutParams(-1, -1));
 
         // top (iOS 26 Photos video): glass back circle, centred title pill, "..." circle with the menu
@@ -344,7 +344,6 @@ public class PlayerActivity extends BaseActivity {
         bottomBar.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         final LinearLayout scrub = new LinearLayout(this);
         scrub.setOrientation(LinearLayout.VERTICAL);
-        scrub.setPadding(Ui.dp(this, 18), Ui.dp(this, 6), Ui.dp(this, 18), Ui.dp(this, 10));
         curTv = timeText();
         durTv = timeText();
         seek = new SeekBar(this);
@@ -401,10 +400,10 @@ public class PlayerActivity extends BaseActivity {
         durTv.setGravity(Gravity.END);
         LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2);
         scrub.addView(timeRow, trp);
-        GlassPanel scrubGlass = Glass.wrap(this, src, scrub, Ui.dp(this, 26), Glass.OVER_MEDIA, new FrameLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-1, -2);
-        sgp.bottomMargin = Ui.dp(this, 10);
-        bottomBar.addView(scrubGlass, sgp);
+        scrub.setPadding(Ui.dp(this, 22), 0, Ui.dp(this, 22), Ui.dp(this, 6));
+        curTv.setShadowLayer(Ui.dp(this, 3), 0f, 1f, 0x99000000);
+        durTv.setShadowLayer(Ui.dp(this, 3), 0f, 1f, 0x99000000);
+        bottomBar.addView(scrub, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);

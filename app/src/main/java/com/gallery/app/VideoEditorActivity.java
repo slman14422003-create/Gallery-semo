@@ -171,7 +171,7 @@ public class VideoEditorActivity extends BaseActivity {
         root.addView(src, new FrameLayout.LayoutParams(-1, -1));
         final LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
-        final GlassPanel bottomGlass = Glass.panel(this, src, Ui.dp(this, 30), Glass.overlay(this));
+        final GlassPanel bottomGlass = Glass.panel(this, src, Ui.dp(this, 30), Glass.sheet(this));
         bottomGlass.addView(bottom, new FrameLayout.LayoutParams(-1, -2));
         FrameLayout.LayoutParams bgLp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         bgLp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 8));

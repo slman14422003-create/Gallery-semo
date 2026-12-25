@@ -455,4 +455,10 @@
     <string name="set_ocr_auto">Automatic text recognition</string>
     <string name="set_ocr_auto_sub">Reads the text in the background when a photo opens, so it can be selected right away without pressing the button</string>
     <string name="skip_seconds">%d sec</string>
+    <string name="set_glass_clarity">Glass transparency</string>
+    <string name="set_glass_clarity_sub">Drag left for ultra clear glass, right for tinted glass that is easier to read.</string>
+    <string name="glass_clear">Clear</string>
+    <string name="glass_tinted">Tinted</string>
+    <string name="set_peek">Hold to preview videos</string>
+    <string name="set_peek_sub">Touch and hold a video to watch a silent preview without opening the player. Turn off to use touch and hold for selecting again.</string>
 </resources>

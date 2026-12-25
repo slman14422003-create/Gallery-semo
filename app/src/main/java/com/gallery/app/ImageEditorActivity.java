@@ -152,7 +152,7 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
         final LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.VERTICAL);
 
-        GlassPanel gp = Glass.panel(this, src, Ui.dp(this, 30), Glass.overlay(this));
+        GlassPanel gp = Glass.panel(this, src, Ui.dp(this, 30), Glass.sheet(this));
         gp.setMinimumHeight(Ui.dp(this, 168));
         panel = gp;
         LinearLayout.LayoutParams panelLp = new LinearLayout.LayoutParams(-1, -2);

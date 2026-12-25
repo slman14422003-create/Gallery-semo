@@ -126,3 +126,15 @@ Task: Liquid Glass engine ported from ios-phone (replaces BlurView everywhere)
 - Not compiled here (no Android SDK; javac only used for a syntax pass): build on CI. Things to check on the Samsung A16: paging smoothness in the viewer with six live panels (set LiquidGlass quality or the toggle if heavy), dialog card layout after Dlg.glassify, tab padding jumps in the editors.
 - Possible follow-ups: liquid switch thumb (SpringSwitch from ios-phone), glass HUD pills in the player (PlayerFx.Pill views still draw their own background), Settings clarity slider like ios-phone.
 
+---
+
+Task: Liquid Glass round 2 (clear glass, iOS 27 tab bar, full-bleed media, video peek)
+
+- iOS 27 facts used (checked on the web): a continuous Liquid Glass transparency slider replaced Clear/Tinted (ultra clear .. fully tinted, midpoint = default), better diffusion for readability, tab bars put Search back inside the bar, glass follows Reduce Transparency / Increase Contrast.
+- LiquidGlass.clarity() (0..1, default 0.5, saved as glass_clarity): tintScale() = 0.1 + 1.8*c scales every panel tint, blurScale() = 0.7 + 0.8*c scales the blur. Settings has the slider row (item_slider.xml, Ui.slider). Base tints are now much clearer: Glass.overlay (35% white / 30% dark), Glass.OVER_MEDIA (30% dark); Glass.sheet() is the stronger tint for menus, dialogs and tool panels. The no-live fallback is no longer near-opaque.
+- NavBar: Library, Collections and Search are three tabs inside one capsule (no detached search circle). The selection is Glass.thumb(): at rest only a faint tint and rim; pressed it swells (x1.26, y1.55, overshoot spring) out of the bar (capsule uses GlassPanel.clipContent(false)) and fades in its own refracting backdrop (backdropAlpha, lensBoost) like the iPhone lens.
+- Viewer: ViewerActivity.insetTop()/insetBottom() return 0, so photos, posters and video fit the whole screen edge to edge; the glass bars float over them.
+- Player: the scrubber is bare (with shadowed times) and the tools are ONE glass capsule: the old stacked "two bars" are gone. The control dim is lighter (0x29).
+- Video peek: hold a video tile (setting video_peek, default on) and VideoPeek pops a muted looping MediaPlayer preview out of the tile; lifting the finger shrinks it back. MediaGrid.endPeek() is called from the touch interceptor on UP / CANCEL. With the setting off, the hold selects as before.
+- Not compiled here: check on CI. Look at: nav lens press on the A16, Dlg card after glassify, the peek card on tall videos.
+

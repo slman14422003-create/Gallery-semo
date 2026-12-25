@@ -137,6 +137,15 @@ public class SettingsActivity extends BaseActivity {
             Glass.refresh(getWindow().getDecorView());
         });
         content.addView(glass.view);
+        content.addView(Ui.slider(this, content, R.string.set_glass_clarity, R.string.set_glass_clarity_sub, LiquidGlass.clarity(),
+                R.string.glass_clear, R.string.glass_tinted, v -> {
+                    LiquidGlass.setClarity(this, v);
+                    Glass.refresh(getWindow().getDecorView());
+                }));
+
+        Ui.Toggle peek = Ui.toggle(this, content, R.string.set_peek, R.string.set_peek_sub, Store.bool(this, "video_peek", true), R.drawable.ic_play_fill, TEAL);
+        peek.onChange((b, on) -> Store.setBool(this, "video_peek", on));
+        content.addView(peek.view);
 
         // language: segmented control
         content.addView(Ui.sectionTitle(this, getString(R.string.set_language)));

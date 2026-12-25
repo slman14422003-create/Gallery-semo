@@ -241,7 +241,7 @@ public class Dlg extends AlertDialog.Builder {
             base = ((android.content.ContextWrapper) base).getBaseContext();
         }
         GlassPanel g = Glass.panel(c, base instanceof android.app.Activity ? Glass.find((android.app.Activity) base) : null,
-                Ui.dp(c, 28), Glass.overlay(c));
+                Ui.dp(c, 28), Glass.sheet(c));
         g.addView(panel, new android.widget.FrameLayout.LayoutParams(-1, -2));
         frame.addView(g, idx, lp);
     }

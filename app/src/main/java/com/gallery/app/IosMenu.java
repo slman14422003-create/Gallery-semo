@@ -44,7 +44,7 @@ final class IosMenu {
         wrap.setPadding(pad, pad, pad, pad);
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        final GlassPanel glass = Glass.panel(a, Glass.find(a), Ui.dp(a, 24), Glass.overlay(a));
+        final GlassPanel glass = Glass.panel(a, Glass.find(a), Ui.dp(a, 24), Glass.sheet(a));
         glass.addView(card, new FrameLayout.LayoutParams(-1, -2));
         glass.setElevation(Ui.dp(a, 12));
         final PopupWindow pw = new PopupWindow(wrap, cardW + pad * 2, ViewGroup.LayoutParams.WRAP_CONTENT, true);

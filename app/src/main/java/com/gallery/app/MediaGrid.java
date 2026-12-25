@@ -314,6 +314,7 @@ public class MediaGrid extends LinearLayout {
             public boolean onInterceptTouchEvent(RecyclerView r, MotionEvent e) {
                 sgd.onTouchEvent(e);
                 int act = e.getActionMasked();
+                if (peek != null && (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL)) endPeek();
                 if (act == MotionEvent.ACTION_DOWN) {
                     downX = e.getX();
                     downY = e.getY();
@@ -883,6 +884,15 @@ public class MediaGrid extends LinearLayout {
     }
 
     /** Starts a swipe selection at {@code pos}: everything between the first tile and the finger is selected (or deselected). */
+    private VideoPeek peek;
+
+    private void endPeek() {
+        if (peek != null) {
+            peek.dismiss();
+            peek = null;
+        }
+    }
+
     private void beginDrag(int pos, boolean add) {
         dragSelect = true;
         dragAdd = add;
@@ -1047,6 +1057,13 @@ public class MediaGrid extends LinearLayout {
                 int pos = holder.getBindingAdapterPosition();
                 Media cur = mediaAt(pos);
                 if (cur == null) return true;
+                if (cur.video && !selecting && Store.bool(act, "video_peek", true)) {
+                    // hold a video: a muted preview pops out of the tile, no player needed; let go and it closes
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    endPeek();
+                    peek = VideoPeek.show(act, cur, tile);
+                    return true;
+                }
                 if (!selecting) enterSelect();
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 beginDrag(pos, !sel.contains(cur.key()));

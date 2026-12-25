@@ -15,12 +15,28 @@ final class Glass {
     }
 
     /** Tint over media (viewer, player): always dark, whatever the app theme. */
-    static final int OVER_MEDIA = 0x66101012;
+    static final int OVER_MEDIA = 0x4D101012;
     static final float BLUR_DP = 5f;
 
     /** Tint for bars over app content: white glass by day, dark glass by night. */
     static int overlay(Context c) {
-        return Appearance.isNight(c) ? 0x992C2C2E : 0xB3FFFFFF;
+        return Appearance.isNight(c) ? 0x4D1C1C1E : 0x59FFFFFF;
+    }
+
+    /** Stronger tint for surfaces that carry a lot of text and controls (menus, dialogs, tool panels). */
+    static int sheet(Context c) {
+        return Appearance.isNight(c) ? 0x992C2C2E : 0xB8FFFFFF;
+    }
+
+    /**
+     * The selection lens of the tab bar. At rest it is only a faint tint with a rim; pressed, it fills with a
+     * magnifying, refracting view of what is behind it and swells out of the bar (see NavBar).
+     */
+    static GlassPanel thumb(Context c, GlassSource source) {
+        boolean night = Appearance.isNight(c);
+        GlassPanel g = panel(c, source, -1, night ? 0x2EFFFFFF : 0x1A000000);
+        g.blurDp(1.2f).lensBoost(1.6f).backdropAlpha(0f).flatAlpha(night ? 0x2E : 0x1A);
+        return g;
     }
 
     /** Redraws every glass source and panel below {@code root} (after a quality or on/off change). */
@@ -57,7 +73,7 @@ final class Glass {
     static void apply(GlassPanel p, GlassSource source, float cornerPx, int overlay) {
         Context c = p.getContext();
         p.source(source).corner(cornerPx).tint(overlay).blurDp(BLUR_DP).dark(dark(c, overlay));
-        p.flatAlpha(overlay == OVER_MEDIA ? 0xCC : 0xEB);
+        p.flatAlpha(overlay == OVER_MEDIA ? 0x99 : 0xB8);
     }
 
     /**

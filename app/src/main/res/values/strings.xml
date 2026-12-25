@@ -460,4 +460,10 @@
     <string name="set_ocr_auto">التعرف التلقائي على النص</string>
     <string name="set_ocr_auto_sub">يقرأ النص في الخلفية عند فتح الصورة ليصبح قابلاً للتحديد مباشرة دون الضغط على الزر</string>
     <string name="skip_seconds">%d ثانية</string>
+    <string name="set_glass_clarity">شفافية الزجاج</string>
+    <string name="set_glass_clarity_sub">اسحب لليسار لزجاج فائق الشفافية، ولليمين لزجاج معتّم أوضح للقراءة.</string>
+    <string name="glass_clear">شفاف</string>
+    <string name="glass_tinted">معتّم</string>
+    <string name="set_peek">معاينة الفيديو بالضغط المطوّل</string>
+    <string name="set_peek_sub">اضغط مطوّلًا على فيديو لتشاهد معاينة صامتة بدون فتح المشغّل. أطفئه لتعود الضغطة المطوّلة للتحديد.</string>
 </resources>

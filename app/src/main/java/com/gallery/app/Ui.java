@@ -476,4 +476,39 @@ public final class Ui {
         v.setOnClickListener(x -> sw.toggle());
         return new Toggle(v, sw);
     }
+
+    public interface FloatListener {
+        void on(float value);
+    }
+
+    /** A settings row with a 0..1 slider (e.g. the Liquid Glass transparency). Joins the neighbouring rows' card. */
+    public static View slider(Context c, ViewGroup parent, int titleRes, int subRes, float value, int endARes, int endBRes,
+                              final FloatListener l) {
+        View v = LayoutInflater.from(c).inflate(R.layout.item_slider, parent, false);
+        ((TextView) v.findViewById(R.id.title)).setText(titleRes);
+        ((TextView) v.findViewById(R.id.sub)).setText(subRes);
+        ((TextView) v.findViewById(R.id.end_a)).setText(endARes);
+        ((TextView) v.findViewById(R.id.end_b)).setText(endBRes);
+        final android.widget.SeekBar sb = v.findViewById(R.id.seek);
+        ColorStateList accent = ColorStateList.valueOf(color(c, R.color.accent));
+        sb.setProgressTintList(accent);
+        sb.setThumbTintList(accent);
+        sb.setProgress(Math.round(Math.max(0f, Math.min(1f, value)) * sb.getMax()));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean user) {
+                if (user) l.on(p / (float) s.getMax());
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar s) {
+                s.getParent().requestDisallowInterceptTouchEvent(true);
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar s) {
+            }
+        });
+        return v;
+    }
 }
