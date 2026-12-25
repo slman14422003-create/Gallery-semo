@@ -378,8 +378,8 @@
     <string name="theme_short_auto">Auto</string>
     <string name="theme_short_dark">Dark</string>
     <string name="set_gallery_sec">Live Text</string>
-    <string name="set_glass">Frosted glass blur</string>
-    <string name="set_glass_sub">Prettier, but it slows scrolling on mid-range phones. Leave it off for smoothness.</string>
+    <string name="set_glass">Liquid Glass</string>
+    <string name="set_glass_sub">Real blur and light refraction behind buttons and menus, with a stretchy press effect. Turn it off on slower phones for extra smoothness.</string>
     <string name="set_glass_restart">Reopen the app to apply</string>
     <string name="sticker_copy">Copy</string>
     <string name="sticker_share">Share</string>

@@ -96,6 +96,20 @@ final class Ios {
     }
 
     /** Two-row top area: [Cancel ... Done] over [left capsule | chip | right capsule]. */
+    /** Puts a button on its own liquid glass capsule; the whole capsule swells under the finger. */
+    static View glassWrap(Context c, GlassSource src, View child, int fill) {
+        child.setElevation(0f);
+        GlassPanel g = Glass.wrap(c, src, child, -1, fill != 0 ? fill : Glass.overlay(c), new FrameLayout.LayoutParams(-2, -1));
+        g.setTag(R.id.tag_elastic, Boolean.TRUE);
+        child.setTag(R.id.tag_no_elastic, Boolean.TRUE);
+        return g;
+    }
+
+    static LinearLayout topArea(Context c, GlassSource src, View cancel, View done, View left, View chip, View right) {
+        return topArea(c, glassWrap(c, src, cancel, 0), glassWrap(c, src, done, 0xD9FFD60A),
+                glassWrap(c, src, left, 0), chip, glassWrap(c, src, right, 0));
+    }
+
     static LinearLayout topArea(Context c, View cancel, View done, View left, View chip, View right) {
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);

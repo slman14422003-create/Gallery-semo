@@ -15,8 +15,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import eightbitlab.com.blurview.BlurTarget;
-import eightbitlab.com.blurview.BlurView;
 
 /**
  * The iPhone Photos selection toolbar: while items are selected a glass capsule floats where the tab bar
@@ -31,7 +29,7 @@ final class SelectBar {
     private boolean shown;
     private int shownCount = -1;
 
-    private SelectBar(Activity a, BlurTarget target, Runnable onShare, Runnable onDelete) {
+    private SelectBar(Activity a, GlassSource target, Runnable onShare, Runnable onDelete) {
         this.a = a;
         row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -58,7 +56,7 @@ final class SelectBar {
 
         FrameLayout capsule;
         if (target != null) {
-            BlurView g = new BlurView(a);
+            GlassPanel g = new GlassPanel(a);
             Glass.apply(g, target, -1, Glass.overlay(a));
             capsule = g;
         } else {
@@ -81,7 +79,7 @@ final class SelectBar {
     }
 
     /** Adds the bar to the bottom of {@code root} (same spot and margins as the tab bar). */
-    static SelectBar attach(Activity a, FrameLayout root, BlurTarget target, Runnable onShare, Runnable onDelete) {
+    static SelectBar attach(Activity a, FrameLayout root, GlassSource target, Runnable onShare, Runnable onDelete) {
         SelectBar b = new SelectBar(a, target, onShare, onDelete);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         lp.setMargins(Ui.dp(a, 20), 0, Ui.dp(a, 20), Ui.dp(a, 10));

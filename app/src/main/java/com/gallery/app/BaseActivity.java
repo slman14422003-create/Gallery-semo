@@ -75,6 +75,7 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        Elastic.feed(this, ev);
         if (swipeBack != null && swipeBack.intercept(ev)) return true;
         return super.dispatchTouchEvent(ev);
     }

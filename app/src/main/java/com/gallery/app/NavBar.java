@@ -19,12 +19,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import eightbitlab.com.blurview.BlurTarget;
-import eightbitlab.com.blurview.BlurView;
 
 /**
  * iOS 26 floating tab bar: a glass capsule with two tabs (Library, Collections) and a separate round
- * search button next to it. With a {@link BlurTarget} the bar floats over the content (the photos scroll
+ * search button next to it. With a {@link GlassSource} the bar floats over the content (the photos scroll
  * underneath and are blurred through the glass); without one (Settings) it is a plain capsule at the bottom.
  * Settings is not a tab: it is the round button in the Collections header.
  */
@@ -46,7 +44,7 @@ final class NavBar {
 
     private final Activity a;
     private final Callback cb;
-    private final BlurTarget target;
+    private final GlassSource target;
     private LinearLayout bar;
     private LinearLayout row;
     private final View[] items = new View[COUNT];
@@ -66,7 +64,7 @@ final class NavBar {
         reselect = r;
     }
 
-    private NavBar(Activity a, Callback cb, BlurTarget target) {
+    private NavBar(Activity a, Callback cb, GlassSource target) {
         this.a = a;
         this.cb = cb;
         this.target = target;
@@ -77,7 +75,7 @@ final class NavBar {
         return attach(a, selected, null, cb);
     }
 
-    static NavBar attach(Activity a, int selected, BlurTarget target, Callback cb) {
+    static NavBar attach(Activity a, int selected, GlassSource target, Callback cb) {
         ViewGroup content = a.findViewById(android.R.id.content);
         View root = content.getChildAt(0);
         boolean over = target != null && root instanceof FrameLayout;
@@ -125,7 +123,7 @@ final class NavBar {
 
         FrameLayout capsule;
         if (target != null) {
-            BlurView g = new BlurView(a);
+            GlassPanel g = new GlassPanel(a);
             Glass.apply(g, target, -1, Glass.overlay(a));
             capsule = g;
         } else {
@@ -133,6 +131,7 @@ final class NavBar {
             capsule.setBackgroundResource(R.drawable.bg_nav_float);
         }
         capsule.setElevation(Ui.dp(a, 10));
+        capsule.setTag(R.id.tag_no_elastic, Boolean.TRUE);   // the capsule has its own drag-the-highlight touch handling
         thumb = new View(a);
         thumb.setBackgroundResource(R.drawable.bg_nav_pill);
         thumb.setAlpha(0f);
@@ -177,7 +176,7 @@ final class NavBar {
         // detached round search button
         FrameLayout circle;
         if (target != null) {
-            BlurView g = new BlurView(a);
+            GlassPanel g = new GlassPanel(a);
             Glass.apply(g, target, -1, Glass.overlay(a));
             circle = g;
         } else {
@@ -406,17 +405,9 @@ final class NavBar {
         }
     }
 
-    /** Freezes / resumes the live blur (the screen is covered by another one, so re-blurring every frame is wasted GPU work). */
+    /** Freezes / resumes the live glass (the screen is covered by another one, so re-recording every frame is wasted GPU work). */
     void setLive(boolean live) {
-        freeze(row, live);
-    }
-
-    private static void freeze(View v, boolean live) {
-        if (v instanceof eightbitlab.com.blurview.BlurView) ((eightbitlab.com.blurview.BlurView) v).setBlurAutoUpdate(live);
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) freeze(g.getChildAt(i), live);
-        }
+        if (target != null) target.setFrozen(!live);
     }
 
     /** Slides the whole bar away (selection mode) or back. */

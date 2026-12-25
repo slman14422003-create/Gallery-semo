@@ -11,7 +11,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import eightbitlab.com.blurview.BlurTarget;
 
 /** The photos of one album (folder, favourites, videos or screenshots). */
 public class AlbumActivity extends BaseActivity implements Library.Listener {
@@ -36,7 +35,7 @@ public class AlbumActivity extends BaseActivity implements Library.Listener {
         grid.setTitle(name == null ? "" : name);
         grid.setOnBack(this::finish);
         final FrameLayout root = new FrameLayout(this);
-        final BlurTarget target = new BlurTarget(this);
+        final GlassSource target = new GlassSource(this);
         target.setBackgroundColor(Ui.color(this, R.color.bg));
         target.addView(grid, new FrameLayout.LayoutParams(-1, -1));
         root.addView(target, new FrameLayout.LayoutParams(-1, -1));

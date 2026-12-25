@@ -9,4 +9,3 @@ Landroidx/viewpager2/**;
 HSPLcom/bumptech/glide/**->**(**)**
 Lcom/bumptech/glide/**;
 HSPLandroidx/core/view/**->**(**)**
-HSPLeightbitlab/com/blurview/**->**(**)**

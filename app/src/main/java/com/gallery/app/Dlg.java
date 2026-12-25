@@ -172,8 +172,9 @@ public class Dlg extends AlertDialog.Builder {
         if (d.getWindow() != null) {
             d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             // no window blur behind alerts (it re-blurs the whole screen every frame): a plain dim instead
-            d.getWindow().setDimAmount(0.45f);
+            d.getWindow().setDimAmount(0.35f);
         }
+        glassify(d);
         TextView title = d.findViewById(androidx.appcompat.R.id.alertTitle);
         if (title != null) {
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
@@ -221,6 +222,28 @@ public class Dlg extends AlertDialog.Builder {
                 iosButton(c, b, b == pos, side);
             }
         }
+    }
+
+    /** Replaces the dialog's flat card by a liquid glass panel that looks through the screen underneath. */
+    private static void glassify(AlertDialog d) {
+        Context c = d.getContext();
+        if (d.getWindow() == null) return;
+        View panel = d.findViewById(androidx.appcompat.R.id.parentPanel);
+        if (panel == null || !(panel.getParent() instanceof ViewGroup)) return;
+        d.getWindow().setBackgroundDrawable(new ColorDrawable(0x00000000));
+        ViewGroup frame = (ViewGroup) panel.getParent();
+        int idx = frame.indexOfChild(panel);
+        ViewGroup.LayoutParams lp = panel.getLayoutParams();
+        frame.removeViewAt(idx);
+        panel.setBackground(null);
+        Context base = c;
+        while (base instanceof android.content.ContextWrapper && !(base instanceof android.app.Activity)) {
+            base = ((android.content.ContextWrapper) base).getBaseContext();
+        }
+        GlassPanel g = Glass.panel(c, base instanceof android.app.Activity ? Glass.find((android.app.Activity) base) : null,
+                Ui.dp(c, 28), Glass.overlay(c));
+        g.addView(panel, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        frame.addView(g, idx, lp);
     }
 
     private static void iosButton(Context c, Button b, boolean main, boolean side) {

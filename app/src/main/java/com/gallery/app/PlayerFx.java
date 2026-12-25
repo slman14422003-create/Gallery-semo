@@ -114,7 +114,7 @@ final class PlayerFx {
 
     /** iOS highlight: the control shrinks and dims under the finger and springs back when released. */
     static void press(View v, float pressedScale, float pressedAlpha) {
-        v.setOnTouchListener(new PressTouch(pressedScale, pressedAlpha));
+        v.setTag(R.id.tag_elastic, Boolean.TRUE);   // liquid press: Elastic (fed by the window) swells, stretches and springs back
     }
 
     private static final class PressTouch implements View.OnTouchListener {

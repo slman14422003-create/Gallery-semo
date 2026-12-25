@@ -161,10 +161,21 @@ public class VideoEditorActivity extends BaseActivity {
             return;
         }
         duration = media.duration;
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        final FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.color(this, R.color.bg));
         setContentView(root);
+
+        // the preview is the glass source: the bars and the tool panel are liquid glass floating over it
+        final GlassSource src = new GlassSource(this);
+        src.setBackgroundColor(Ui.color(this, R.color.bg_group));
+        root.addView(src, new FrameLayout.LayoutParams(-1, -1));
+        final LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.VERTICAL);
+        final GlassPanel bottomGlass = Glass.panel(this, src, Ui.dp(this, 30), Glass.overlay(this));
+        bottomGlass.addView(bottom, new FrameLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams bgLp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        bgLp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 8));
+        root.addView(bottomGlass, bgLp);
 
         // iOS 26 Photos video editor top: [Cancel .. Done] over [sound | VIDEO | ...]
         TextView cancel = Ios.navText(this, getString(R.string.cancel), false);
@@ -179,8 +190,14 @@ public class VideoEditorActivity extends BaseActivity {
         });
         toolChip = Ios.chip(this, getString(R.string.v_tab_edit));
         ImageButton moreBtn = Ios.flatIcon(this, R.drawable.ic_more, R.string.view_options, v -> showVideoMenu(v));
-        root.addView(Ios.topArea(this, cancel, export, Ios.capsule(this, sound), toolChip, Ios.capsule(this, moreBtn)),
-                new LinearLayout.LayoutParams(-1, -2));
+        final LinearLayout top = Ios.topArea(this, src, cancel, export, Ios.capsule(this, sound), toolChip, Ios.capsule(this, moreBtn));
+        root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        final View.OnLayoutChangeListener fit = (v, l, t, r, b, ol, ot, or, ob) -> {
+            int bh = bottomGlass.getHeight() + Ui.dp(this, 8);
+            if (top.getHeight() != src.getPaddingTop() || bh != src.getPaddingBottom()) src.setPadding(0, top.getHeight(), 0, bh);
+        };
+        top.addOnLayoutChangeListener(fit);
+        bottomGlass.addOnLayoutChangeListener(fit);
 
         // preview
         FrameLayout pv = new FrameLayout(this);
@@ -190,7 +207,7 @@ public class VideoEditorActivity extends BaseActivity {
         stage.setOnTouchListener((v, e) -> dragOverlay(v, e));
         frame.addView(stage);
         pv.addView(frame, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(pv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        src.addView(pv, new FrameLayout.LayoutParams(-1, -1));
 
         player = new ExoPlayer.Builder(this).build();
         player.setVideoTextureView(stage.surface());
@@ -247,7 +264,7 @@ public class VideoEditorActivity extends BaseActivity {
         rangeTv.setTextSize(13.5f);
         rangeTv.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         tr.addView(rangeTv, new LinearLayout.LayoutParams(0, -2, 1f));
-        root.addView(tr);
+        bottom.addView(tr);
 
         trim = new TrimBar(this);
         trim.setDuration(Math.max(1, duration));
@@ -258,10 +275,10 @@ public class VideoEditorActivity extends BaseActivity {
             else if (which == 2) player.seekTo(trim.head());
             dirty = true;
         });
-        root.addView(trim, new LinearLayout.LayoutParams(-1, Ui.dp(this, 76)));
+        bottom.addView(trim, new LinearLayout.LayoutParams(-1, Ui.dp(this, 76)));
         loadThumbs();
 
-        buildTools(root);
+        buildTools(bottom);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -306,9 +323,9 @@ public class VideoEditorActivity extends BaseActivity {
         }
         tabScroll.addView(tabRow);
         panel.addView(holder, new LinearLayout.LayoutParams(-1, 0, 1f));
-        Ios.floatingBar(this, tabScroll);
+        tabScroll.setBackground(null);   // sits on the big glass panel
         LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(-1, -2);
-        tabLp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 12));
+        tabLp.setMargins(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 10));
         panel.addView(tabScroll, tabLp);
         root.addView(panel, new LinearLayout.LayoutParams(-1, Ui.dp(this, 262)));
         buildEditPage(pages.get(0));

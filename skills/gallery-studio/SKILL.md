@@ -109,3 +109,20 @@ Task: iOS 27 video player (animation, smoothness, fixes)
 - Poster: loadPoster() uses the same Glide request as the viewer pager so it hits the memory cache; hidePoster() runs on the first frame (500ms fallback after playing starts).
 - Engines: PlayerEngine.Callback.onFirstFrame, liveScrub, setScrubbing (Exo CLOSEST_SYNC while dragging).
 - Not compiled here: verify on a device the SurfaceView during the dismiss drag, glass look, API below 31 corner clipping, and that the viewer underneath is visible while the player closes.
+
+---
+
+Task: Liquid Glass engine ported from ios-phone (replaces BlurView everywhere)
+
+- Engine (Java, package com.gallery.app): LiquidGlass (quality / power save / user switch / epoch), GlassShaders (AGSL lens + rim), GlassSource (records its children once into a RenderNode; replaces BlurTarget; setFrozen(true) replays the last frame), GlassPanel (FrameLayout that replays the source blurred + refracted + tint + sheen + rim + hairline; replaces BlurView), Elastic (liquid press for every button of a window).
+- The :blurview module is deleted (settings.gradle, app/build.gradle, baseline-prof.txt cleaned). Nothing imports eightbitlab any more.
+- Glass facade: Glass.panel / wrap / icon / label / encase / find / refresh. Tints: Glass.overlay(c) for app content, Glass.OVER_MEDIA for viewer and player. cornerPx < 0 = capsule or circle.
+- Elastic: BaseActivity.dispatchTouchEvent feeds every touch to Elastic.feed. It hit-tests the topmost eligible view (clickable, small enough, or tagged R.id.tag_elastic by Ui.press) and swells / stretches / springs it. Opt out with R.id.tag_no_elastic (the nav capsule, inner buttons of a glass disc). RecyclerView / ViewPager2 content is skipped on purpose. Ui.press is now only a marker; PlayerFx.press too.
+- A glass panel never sits inside its own source. Where a control must live inside the scrolling content (MediaGrid header) Glass.encase gives a source-less glass capsule that mirrors the child visibility.
+- Popups and dialogs borrow the screen source (Glass.find(activity)): IosMenu card and Dlg card are GlassPanels; GlassPanel uses screen coordinates so another window can look through the activity source.
+- Image editor and video editor: root is a FrameLayout, the picture / preview lives in a GlassSource padded to the free space between the glass top area, tool panel and tab bar (layout listeners keep the padding in sync). Ios.topArea(c, src, ...) wraps Cancel / Done / capsules in glass; Done is yellow glass.
+- Video player (iOS 27 style): stage is the GlassSource; back, title, more, lock, the five transport buttons (play 84dp, skip 46dp, 10s 58dp), the scrubber with times and the tool row are all glass. ExoEngine uses a TextureView while live glass is on (a SurfaceView cannot be sampled); VLC still uses its SurfaceView, so glass over VLC video shows only the tint.
+- Settings: top bar floats over the list (glass back disc + glass title that fades in on scroll); the Liquid Glass toggle applies at once (Glass.refresh), default ON, auto OFF on low-RAM devices (Perf.blur).
+- Not compiled here (no Android SDK; javac only used for a syntax pass): build on CI. Things to check on the Samsung A16: paging smoothness in the viewer with six live panels (set LiquidGlass quality or the toggle if heavy), dialog card layout after Dlg.glassify, tab padding jumps in the editors.
+- Possible follow-ups: liquid switch thumb (SpringSwitch from ios-phone), glass HUD pills in the player (PlayerFx.Pill views still draw their own background), Settings clarity slider like ios-phone.
+

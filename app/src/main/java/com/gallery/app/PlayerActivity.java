@@ -86,7 +86,9 @@ public class PlayerActivity extends BaseActivity {
     private PlayerFx.SpeedPill speedPill;
     private PlayerFx.SkipRipple skipRipple;
     private SeekBar seek;
-    private ImageButton playBtn, rewBtn, fwdBtn, lockFab;
+    private ImageButton playBtn, rewBtn, fwdBtn;
+    private View lockFab;
+    private GlassSource src;
     private SpinnerView spinner;
     private OnBackPressedCallback lockBack;
     private boolean controlsOn = false, locked = false, dragging = false, playing = false, ended = false;
@@ -218,16 +220,9 @@ public class PlayerActivity extends BaseActivity {
 
     // ------------------------------------------------------------------ UI
 
-    /** Round glass icon button (top bar, lock). */
-    private ImageButton glassButton(int icon, int desc) {
-        ImageButton b = new ImageButton(this);
-        b.setImageResource(icon);
-        b.setImageTintList(ColorStateList.valueOf(Color.WHITE));
-        b.setScaleType(ImageView.ScaleType.CENTER);
-        b.setBackground(PlayerFx.glass(this, -1));
-        b.setContentDescription(getString(desc));
-        PlayerFx.press(b, 0.9f, 0.75f);
-        return b;
+    /** Round liquid glass icon button (top bar, lock). */
+    private GlassPanel glassButton(int icon, int desc) {
+        return Glass.icon(this, src, icon, desc, 46, Color.WHITE, Glass.OVER_MEDIA, null);
     }
 
     /** Icon with no background (sits inside the tool capsule). */
@@ -259,7 +254,8 @@ public class PlayerActivity extends BaseActivity {
         scrim.setAlpha(0f);
         root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
 
-        stage = new FrameLayout(this);
+        src = new GlassSource(this);          // the video is what the liquid glass controls look through
+        stage = src;
         stage.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View v, Outline o) {
@@ -288,7 +284,7 @@ public class PlayerActivity extends BaseActivity {
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        ImageButton back = glassButton(R.drawable.ic_back, R.string.back);
+        GlassPanel back = glassButton(R.drawable.ic_back, R.string.back);
         back.setOnClickListener(v -> closeAnimated());
         topBar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         titleTv = new TextView(this);
@@ -299,12 +295,11 @@ public class PlayerActivity extends BaseActivity {
         titleTv.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         titleTv.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
         titleTv.setGravity(Gravity.CENTER);
-        titleTv.setBackground(PlayerFx.glass(this, -1));
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1f);
         tlp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
-        topBar.addView(titleTv, tlp);
+        topBar.addView(Glass.wrap(this, src, titleTv, -1, Glass.OVER_MEDIA, new FrameLayout.LayoutParams(-1, -1)), tlp);
         engineTv = new TextView(this);                  // kept for engine.name(); the engine switch lives in the "..." menu
-        ImageButton moreTop = glassButton(R.drawable.ic_more, R.string.t_more);
+        GlassPanel moreTop = glassButton(R.drawable.ic_more, R.string.t_more);
         moreTop.setOnClickListener(v -> showMore(v));
         topBar.addView(moreTop, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         controls.addView(topBar, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
@@ -314,11 +309,11 @@ public class PlayerActivity extends BaseActivity {
         centerBar.setOrientation(LinearLayout.HORIZONTAL);
         centerBar.setGravity(Gravity.CENTER);
         centerBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        ImageButton prev = bare(R.drawable.ic_skip_prev, R.string.prev, 34);
-        rewBtn = bare(R.drawable.ic_rewind, R.string.back10, 48);
-        fwdBtn = bare(R.drawable.ic_forward, R.string.fwd10, 48);
-        ImageButton next = bare(R.drawable.ic_skip_next, R.string.next, 34);
-        playBtn = bare(R.drawable.ic_play_fill, R.string.play, 72);
+        ImageButton prev = bare(R.drawable.ic_skip_prev, R.string.prev, 46);
+        rewBtn = bare(R.drawable.ic_rewind, R.string.back10, 58);
+        fwdBtn = bare(R.drawable.ic_forward, R.string.fwd10, 58);
+        ImageButton next = bare(R.drawable.ic_skip_next, R.string.next, 46);
+        playBtn = bare(R.drawable.ic_play_fill, R.string.play, 84);
         prev.setOnClickListener(v -> step(-1));
         next.setOnClickListener(v -> step(1));
         rewBtn.setOnClickListener(v -> {
@@ -330,12 +325,15 @@ public class PlayerActivity extends BaseActivity {
             skip(10_000);
         });
         playBtn.setOnClickListener(v -> togglePlay());
-        int[] sizes = {34, 48, 72, 48, 34};
+        int[] sizes = {46, 58, 84, 58, 46};
         ImageButton[] tb = {prev, rewBtn, playBtn, fwdBtn, next};
         for (int i = 0; i < tb.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, sizes[i]), Ui.dp(this, sizes[i]));
-            lp.setMargins(Ui.dp(this, i == 2 ? 22 : 14), 0, Ui.dp(this, i == 2 ? 22 : 14), 0);
-            centerBar.addView(tb[i], lp);
+            lp.setMargins(Ui.dp(this, i == 2 ? 12 : 7), 0, Ui.dp(this, i == 2 ? 12 : 7), 0);
+            GlassPanel disc = Glass.wrap(this, src, tb[i], -1, Glass.OVER_MEDIA, new FrameLayout.LayoutParams(-1, -1));
+            disc.setTag(R.id.tag_elastic, Boolean.TRUE);       // the whole glass disc swells, stretches and springs back
+            tb[i].setTag(R.id.tag_no_elastic, Boolean.TRUE);
+            centerBar.addView(disc, lp);
         }
         controls.addView(centerBar, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
@@ -344,6 +342,9 @@ public class PlayerActivity extends BaseActivity {
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
         bottomBar.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        final LinearLayout scrub = new LinearLayout(this);
+        scrub.setOrientation(LinearLayout.VERTICAL);
+        scrub.setPadding(Ui.dp(this, 18), Ui.dp(this, 6), Ui.dp(this, 18), Ui.dp(this, 10));
         curTv = timeText();
         durTv = timeText();
         seek = new SeekBar(this);
@@ -391,7 +392,7 @@ public class PlayerActivity extends BaseActivity {
             }
         });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 30));
-        bottomBar.addView(seek, slp);
+        scrub.addView(seek, slp);
         LinearLayout timeRow = new LinearLayout(this);
         timeRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         timeRow.addView(curTv, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -399,15 +400,17 @@ public class PlayerActivity extends BaseActivity {
         curTv.setGravity(Gravity.START);
         durTv.setGravity(Gravity.END);
         LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2);
-        trp.bottomMargin = Ui.dp(this, 12);
-        bottomBar.addView(timeRow, trp);
+        scrub.addView(timeRow, trp);
+        GlassPanel scrubGlass = Glass.wrap(this, src, scrub, Ui.dp(this, 26), Glass.OVER_MEDIA, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams sgp = new LinearLayout.LayoutParams(-1, -2);
+        sgp.bottomMargin = Ui.dp(this, 10);
+        bottomBar.addView(scrubGlass, sgp);
 
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setGravity(Gravity.CENTER_VERTICAL);
         tools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         tools.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-        tools.setBackground(PlayerFx.glass(this, -1));
         tools.addView(toolIconFlat(R.drawable.ic_lock, R.string.t_lock, v -> setLocked(true)), toolLp());
         speedBtn = new TextView(this);
         speedBtn.setText("1×");
@@ -426,7 +429,8 @@ public class PlayerActivity extends BaseActivity {
         tools.addView(toolIconFlat(R.drawable.ic_share, R.string.share, v -> {
             if (!playlist.isEmpty()) Actions.share(this, java.util.Collections.singletonList(playlist.get(idx)));
         }), toolLp());
-        bottomBar.addView(tools, new LinearLayout.LayoutParams(-1, Ui.dp(this, 54)));
+        bottomBar.addView(Glass.wrap(this, src, tools, -1, Glass.OVER_MEDIA, new FrameLayout.LayoutParams(-1, -1)),
+                new LinearLayout.LayoutParams(-1, Ui.dp(this, 54)));
         controls.addView(bottomBar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         controls.setVisibility(View.INVISIBLE);
         applyCtrl(0f);

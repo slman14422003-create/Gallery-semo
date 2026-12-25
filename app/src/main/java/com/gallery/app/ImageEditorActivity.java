@@ -120,10 +120,20 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
             finish();
             return;
         }
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        final FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.color(this, R.color.bg));
         setContentView(root);
+
+        // the picture is the glass source: every bar and button below looks through it
+        final GlassSource src = new GlassSource(this);
+        src.setBackgroundColor(Ui.color(this, R.color.bg_group));
+        FrameLayout canvasBox = src;
+        ev = new EditorView(this);
+        ev.setListener(this);
+        canvasBox.addView(ev, new FrameLayout.LayoutParams(-1, -1));
+        spinner = new SpinnerView(this);
+        canvasBox.addView(spinner, new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.CENTER));
+        root.addView(src, new FrameLayout.LayoutParams(-1, -1));
 
         // iOS 26 Photos editor top: [Cancel .. Done] over [undo/redo | TOOL NAME | ...]
         TextView cancel = Ios.navText(this, getString(R.string.cancel), false);
@@ -136,27 +146,22 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
         redoBtn.setAlpha(0.35f);
         toolChip = Ios.chip(this, getString(TAB_NAMES[1]));
         ImageButton moreBtn = Ios.flatIcon(this, R.drawable.ic_more, R.string.view_options, v -> showEditMenu(v));
-        root.addView(Ios.topArea(this, cancel, saveBtn, Ios.capsule(this, undoBtn, redoBtn), toolChip, Ios.capsule(this, moreBtn)),
-                new LinearLayout.LayoutParams(-1, -2));
+        final LinearLayout top = Ios.topArea(this, src, cancel, saveBtn, Ios.capsule(this, undoBtn, redoBtn), toolChip, Ios.capsule(this, moreBtn));
+        root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
-        FrameLayout canvasBox = new FrameLayout(this);
-        canvasBox.setBackgroundColor(Ui.color(this, R.color.bg_group));
-        ev = new EditorView(this);
-        ev.setListener(this);
-        canvasBox.addView(ev, new FrameLayout.LayoutParams(-1, -1));
-        spinner = new SpinnerView(this);
-        canvasBox.addView(spinner, new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.CENTER));
-        canvasBox.addView(compareButton());
-        root.addView(canvasBox, new LinearLayout.LayoutParams(-1, 0, 1f));
+        final LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.VERTICAL);
 
-        panel = new FrameLayout(this);
-        panel.setMinimumHeight(Ui.dp(this, 168));
-        root.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+        GlassPanel gp = Glass.panel(this, src, Ui.dp(this, 30), Glass.overlay(this));
+        gp.setMinimumHeight(Ui.dp(this, 168));
+        panel = gp;
+        LinearLayout.LayoutParams panelLp = new LinearLayout.LayoutParams(-1, -2);
+        panelLp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        bottom.addView(panel, panelLp);
 
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
-        Ios.floatingBar(this, bar);
         int[] icons = {R.drawable.ic_crop, R.drawable.ic_adjust, R.drawable.ic_palette, R.drawable.ic_brush, R.drawable.ic_text};
         int[] names = {R.string.tab_crop, R.string.tab_adjust, R.string.tab_filters, R.string.tab_draw, R.string.tab_text};
         for (int i = 0; i < 5; i++) {
@@ -166,9 +171,33 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
             tabViews[i] = it;
             bar.addView(it, new LinearLayout.LayoutParams(0, -2, 1f));
         }
+        GlassPanel barGlass = Glass.wrap(this, src, bar, -1, Glass.overlay(this), new FrameLayout.LayoutParams(-1, -2));
+        barGlass.setElevation(Ui.dp(this, 6));
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(-1, -2);
-        barLp.setMargins(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 12));
-        root.addView(bar, barLp);
+        barLp.setMargins(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 12));
+        bottom.addView(barGlass, barLp);
+        root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+
+        // the glass bars float over the canvas: the picture is fitted to the free space between them
+        final View.OnLayoutChangeListener fit = (v, l, t, r, b, ol, ot, or, ob) -> {
+            if (top.getHeight() != src.getPaddingTop() || bottom.getHeight() != src.getPaddingBottom()) {
+                src.setPadding(0, top.getHeight(), 0, bottom.getHeight());
+            }
+        };
+        top.addOnLayoutChangeListener(fit);
+        bottom.addOnLayoutChangeListener(fit);
+
+        GlassPanel cmp = compareButton(src);
+        FrameLayout.LayoutParams cmpLp = new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.BOTTOM | Gravity.START);
+        cmpLp.setMargins(Ui.dp(this, 20), 0, 0, 0);
+        root.addView(cmp, cmpLp);
+        bottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int want = bottom.getHeight() + Ui.dp(this, 12);
+            if (cmpLp.bottomMargin != want) {
+                cmpLp.bottomMargin = want;
+                cmp.setLayoutParams(cmpLp);
+            }
+        });
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -203,39 +232,23 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
         super.onDestroy();
     }
 
-    /** Floating "hold to compare with the original" button on the canvas. */
-    private View compareButton() {
-        ImageButton cmp = new ImageButton(this);
-        cmp.setImageResource(R.drawable.ic_eye);
-        cmp.setImageTintList(ColorStateList.valueOf(Ui.color(this, R.color.text_primary)));
-        cmp.setScaleType(ImageView.ScaleType.CENTER);
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        g.setColor(Ui.color(this, R.color.surface));
-        g.setStroke(Ios.hairPx(this), Ui.color(this, R.color.stroke));
-        cmp.setBackground(g);
-        cmp.setElevation(Ui.dp(this, 2));
-        cmp.setContentDescription(getString(R.string.compare_hold));
+    /** Floating "hold to compare with the original" glass button over the canvas. */
+    private GlassPanel compareButton(GlassSource src) {
+        GlassPanel cmp = Glass.icon(this, src, R.drawable.ic_eye, R.string.compare_hold, 44,
+                Ui.color(this, R.color.text_primary), Glass.overlay(this), null);
         cmp.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    v.setScaleX(0.92f);
-                    v.setScaleY(0.92f);
                     ev.showOriginal(true);
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    v.setScaleX(1f);
-                    v.setScaleY(1f);
                     ev.showOriginal(false);
                     break;
                 default:
             }
             return true;
         });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.BOTTOM | Gravity.START);
-        lp.setMargins(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 12));
-        cmp.setLayoutParams(lp);
         return cmp;
     }
 

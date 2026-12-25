@@ -161,6 +161,10 @@ public class MediaGrid extends LinearLayout {
         ((LinearLayout) header).addView(pill, ((LinearLayout) header).indexOfChild(btnA2) + 1, pp);
         btnA1.setVisibility(GONE);
         btnA2.setVisibility(VISIBLE);
+        Glass.encase(btnBack);        // liquid glass capsules for the header buttons
+        Glass.encase(btnA1);
+        Glass.encase(btnA2);
+        Glass.encase(btnDel);
 
         // filter chips
         chipScroll = new HorizontalScrollView(a);

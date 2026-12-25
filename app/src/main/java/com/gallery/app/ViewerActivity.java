@@ -52,7 +52,6 @@ import com.bumptech.glide.request.transition.Transition;
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
 import com.bumptech.glide.signature.ObjectKey;
 
-import eightbitlab.com.blurview.BlurTarget;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -79,7 +78,7 @@ public class ViewerActivity extends BaseActivity {
     private HeroView hero;
     private boolean heroFull;
     private View menuGlass;
-    private BlurTarget blurTarget;
+    private GlassSource blurTarget;
     private TextView titleTv, subTv;
     private ImageButton favBtn, liveBtn, moreBtn;
     private PopupWindow popup;
@@ -212,7 +211,7 @@ public class ViewerActivity extends BaseActivity {
                 closeViewer();
             }
         });
-        blurTarget = new BlurTarget(this);
+        blurTarget = new GlassSource(this);
         blurTarget.addView(dismiss, new FrameLayout.LayoutParams(-1, -1));
         root.addView(blurTarget, new FrameLayout.LayoutParams(-1, -1));
 
@@ -303,23 +302,16 @@ public class ViewerActivity extends BaseActivity {
 
     // ------------------------------------------------------------------ building
 
-    /** Translucent iOS-style disc / capsule. Drawn flat on purpose: live blur behind six controls re-rendered every frame and made paging stutter. */
+    /** Liquid glass disc / capsule over the pager. */
     private View flat(View child, FrameLayout.LayoutParams clp) {
-        FrameLayout f = new FrameLayout(this);
-        boolean night = Appearance.isNight(this);
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(Ui.dp(this, 100));
-        g.setColor(night ? 0xE62C2C2E : 0xF0F2F2F7);
-        g.setStroke(Math.max(1, Ui.dp(this, 1) / 2), night ? 0x26FFFFFF : 0x1A000000);
-        f.setBackground(g);
-        child.setBackground(null);
-        f.addView(child, clp);
-        return f;
+        return Glass.wrap(this, blurTarget, child, -1, Glass.overlay(this), clp);
     }
 
     private View glassCircle(ImageButton btn, int sizeDp) {
         View g = flat(btn, new FrameLayout.LayoutParams(-1, -1));
         g.setLayoutParams(new FrameLayout.LayoutParams(Ui.dp(this, sizeDp), Ui.dp(this, sizeDp)));
+        g.setTag(R.id.tag_elastic, Boolean.TRUE);              // the whole glass disc swells, not just the icon inside
+        btn.setTag(R.id.tag_no_elastic, Boolean.TRUE);
         return g;
     }
 

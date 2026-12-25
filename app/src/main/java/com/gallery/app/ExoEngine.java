@@ -34,7 +34,7 @@ final class ExoEngine implements PlayerEngine {
     private final Callback cb;
     private final ExoPlayer player;
     private final AspectFrame frame;
-    private final SurfaceView sv;
+    private final View videoView;
     private final SubtitleView subs;
     private final FrameLayout root;
     private Uri uri;
@@ -55,14 +55,23 @@ final class ExoEngine implements PlayerEngine {
                 .build();
         root = new FrameLayout(c);
         frame = new AspectFrame(c);
-        sv = new SurfaceView(c);
-        frame.addView(sv);
+        // liquid glass can only look through a TextureView (a SurfaceView punches a hole in the window)
+        final boolean glass = android.os.Build.VERSION.SDK_INT >= 31 && LiquidGlass.liveBlur();
+        if (glass) {
+            android.view.TextureView tv = new android.view.TextureView(c);
+            videoView = tv;
+            frame.addView(tv);
+        } else {
+            videoView = new SurfaceView(c);
+            frame.addView(videoView);
+        }
         root.addView(frame, new FrameLayout.LayoutParams(-1, -1));
         subs = new SubtitleView(c);
         subs.setUserDefaultStyle();
         subs.setUserDefaultTextSize();
         root.addView(subs, new FrameLayout.LayoutParams(-1, -1));
-        player.setVideoSurfaceView(sv);
+        if (videoView instanceof android.view.TextureView) player.setVideoTextureView((android.view.TextureView) videoView);
+        else player.setVideoSurfaceView((SurfaceView) videoView);
         player.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int state) {

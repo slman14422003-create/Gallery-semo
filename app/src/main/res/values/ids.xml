@@ -6,4 +6,7 @@
     <item name="album_kind" type="id" />
     <item name="album_name" type="id" />
     <item name="album_count" type="id" />
+    <item name="tag_elastic" type="id" />
+    <item name="tag_no_elastic" type="id" />
+    <item name="tag_elastic_press" type="id" />
 </resources>

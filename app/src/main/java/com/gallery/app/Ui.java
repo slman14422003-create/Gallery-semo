@@ -29,10 +29,10 @@ public final class Ui {
     private Ui() {
     }
 
-    /** Gives a view a soft "press in, spring back" scale animation. */
+    /** Marks a view for the liquid press effect (see {@link Elastic}). */
     public static void press(Context c, View v) {
-        if (v == null || v.getStateListAnimator() != null) return;   // inflate once per (recycled) view
-        v.setStateListAnimator(android.animation.AnimatorInflater.loadStateListAnimator(c, R.animator.press_scale));
+        if (v == null) return;
+        v.setTag(R.id.tag_elastic, Boolean.TRUE);   // the window feeds touches to Elastic: swell, stretch toward the finger, spring back
     }
 
     /** Fades and slides a freshly shown item up into place; index staggers neighbouring items. */

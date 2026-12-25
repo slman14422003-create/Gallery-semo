@@ -23,7 +23,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import eightbitlab.com.blurview.BlurTarget;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,7 +35,7 @@ public class MainActivity extends BaseActivity implements Library.Listener {
     private View permView;
     private NavBar nav;
     private SelectBar selectBar;
-    private BlurTarget blurTarget;
+    private GlassSource blurTarget;
     private int navInset;
     private FrameLayout.LayoutParams camLp;
     private int tab = NavBar.PHOTOS;
@@ -87,7 +86,7 @@ public class MainActivity extends BaseActivity implements Library.Listener {
         if (android.os.Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         final FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.color(this, R.color.bg));
-        blurTarget = new BlurTarget(this);
+        blurTarget = new GlassSource(this);
         blurTarget.setBackgroundColor(Ui.color(this, R.color.bg));
         stage = new FrameLayout(this);
         blurTarget.addView(stage, new FrameLayout.LayoutParams(-1, -1));

@@ -16,7 +16,6 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-import eightbitlab.com.blurview.BlurTarget;
 
 /**
  * Settings, redesigned like iOS 26: a slim top bar whose centred title fades in as the big title scrolls away, an app card
@@ -37,7 +36,7 @@ public class SettingsActivity extends BaseActivity {
         // the tab bar at the bottom is real glass (blurs the settings behind it), not a flat dark capsule
         final FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(Ui.color(this, R.color.bg_group));
-        final BlurTarget blurTarget = new BlurTarget(this);
+        final GlassSource blurTarget = new GlassSource(this);
         blurTarget.setBackgroundColor(Ui.color(this, R.color.bg_group));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -47,20 +46,10 @@ public class SettingsActivity extends BaseActivity {
         useGroupedBackground();
         enableSwipeBack();
 
-        // slim top bar: back disc on the start side, small title that appears once the large one has scrolled away
+        // slim top bar floating over the list: liquid glass back disc, and a small glass title that appears once the large one has scrolled away
         FrameLayout bar = new FrameLayout(this);
-        ImageButton back = new ImageButton(this);
-        back.setImageResource(R.drawable.ic_back);
-        back.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.color(this, R.color.text_primary)));
-        back.setScaleType(ImageView.ScaleType.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(Ui.color(this, R.color.surface));
-        bg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.color(this, R.color.stroke_soft));
-        back.setBackground(bg);
-        back.setContentDescription(getString(R.string.back));
-        Ui.press(this, back);
-        back.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        GlassPanel back = Glass.icon(this, blurTarget, R.drawable.ic_back, R.string.back, 40, Ui.color(this, R.color.text_primary),
+                Glass.overlay(this), v -> getOnBackPressedDispatcher().onBackPressed());
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.START | Gravity.CENTER_VERTICAL);
         bl.setMarginStart(Ui.dp(this, 16));
         bar.addView(back, bl);
@@ -69,20 +58,23 @@ public class SettingsActivity extends BaseActivity {
         barTitle.setTextSize(17);
         barTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         barTitle.setTextColor(Ui.color(this, R.color.text_primary));
-        barTitle.setAlpha(0f);
-        bar.addView(barTitle, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        root.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
+        barTitle.setGravity(Gravity.CENTER);
+        barTitle.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
+        final GlassPanel titleGlass = Glass.wrap(this, blurTarget, barTitle, -1, Glass.overlay(this), new FrameLayout.LayoutParams(-2, -1));
+        titleGlass.setAlpha(0f);
+        bar.addView(titleGlass, new FrameLayout.LayoutParams(-2, Ui.dp(this, 40), Gravity.CENTER));
+        frame.addView(bar, new FrameLayout.LayoutParams(-1, Ui.dp(this, 56), Gravity.TOP));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, 0, 0, Ui.dp(this, 120));
+        content.setPadding(0, Ui.dp(this, 56), 0, Ui.dp(this, 120));
         scroll.addView(content, new FrameLayout.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         final int fade = Ui.dp(this, 46);
-        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> barTitle.setAlpha(Math.max(0f, Math.min(1f, (y - fade * 0.4f) / (fade * 0.6f)))));
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> titleGlass.setAlpha(Math.max(0f, Math.min(1f, (y - fade * 0.4f) / (fade * 0.6f)))));
 
         Ui.autoGroup(this, content);
         nav = NavBar.attach(this, NavBar.SETTINGS, blurTarget, this::goTab);
@@ -137,12 +129,12 @@ public class SettingsActivity extends BaseActivity {
         content.addView(Ui.sectionTitle(this, getString(R.string.theme_title)));
         content.addView(themePicker());
         content.addView(Ui.footer(this, getString(R.string.theme_mode_note)));
-        // glass blur costs GPU time on every frame, so it is opt-in
+        // liquid glass: on by default, switched off automatically on low-memory devices; applies at once
         Ui.Toggle glass = Ui.toggle(this, content, R.string.set_glass, R.string.set_glass_sub, Perf.blur(this), R.drawable.ic_image, TEAL);
         glass.onChange((b, on) -> {
             Store.setBool(this, "glass_blur", on);
             Perf.apply(this);
-            android.widget.Toast.makeText(this, R.string.set_glass_restart, android.widget.Toast.LENGTH_SHORT).show();
+            Glass.refresh(getWindow().getDecorView());
         });
         content.addView(glass.view);
 

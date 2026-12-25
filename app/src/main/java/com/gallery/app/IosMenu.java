@@ -44,13 +44,9 @@ final class IosMenu {
         wrap.setPadding(pad, pad, pad, pad);
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(Ui.dp(a, 16));
-        g.setColor(Ui.color(a, R.color.surface));
-        g.setStroke(Math.max(1, Ui.dp(a, 1) / 2), Ui.color(a, R.color.stroke_soft));
-        card.setBackground(g);
-        card.setElevation(Ui.dp(a, 10));
-        card.setClipToOutline(true);
+        final GlassPanel glass = Glass.panel(a, Glass.find(a), Ui.dp(a, 24), Glass.overlay(a));
+        glass.addView(card, new FrameLayout.LayoutParams(-1, -2));
+        glass.setElevation(Ui.dp(a, 12));
         final PopupWindow pw = new PopupWindow(wrap, cardW + pad * 2, ViewGroup.LayoutParams.WRAP_CONTENT, true);
         pw.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         pw.setOutsideTouchable(true);
@@ -83,7 +79,7 @@ final class IosMenu {
             });
             card.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(a, 50)));
         }
-        wrap.addView(card, new FrameLayout.LayoutParams(-1, -2));
+        wrap.addView(glass, new FrameLayout.LayoutParams(-1, -2));
 
         boolean rtl = a.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         int[] o = new int[2];
@@ -94,12 +90,12 @@ final class IosMenu {
         int y = o[1] + anchor.getHeight() - pad + Ui.dp(a, 4);
         pw.showAtLocation(anchor.getRootView(), Gravity.TOP | Gravity.LEFT, x, y);
         float anchorCenter = o[0] + anchor.getWidth() / 2f;
-        card.setPivotX(Math.max(0f, Math.min(cardW, anchorCenter - (x + pad))));
-        card.setPivotY(0f);
-        card.setScaleX(0.55f);
-        card.setScaleY(0.55f);
-        card.setAlpha(0f);
-        card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).setInterpolator(new OvershootInterpolator(1.1f)).start();
+        glass.setPivotX(Math.max(0f, Math.min(cardW, anchorCenter - (x + pad))));
+        glass.setPivotY(0f);
+        glass.setScaleX(0.55f);
+        glass.setScaleY(0.55f);
+        glass.setAlpha(0f);
+        glass.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).setInterpolator(new OvershootInterpolator(1.1f)).start();
         return pw;
     }
 }
