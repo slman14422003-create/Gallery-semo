@@ -151,3 +151,13 @@ Task: Liquid Glass round 3 (feedback fixes + documented iOS 27 Photos features)
 - Player full-size report: not reproduced from the code (stage is match_parent and edge to edge, AspectFrame fits the video). Needs a screenshot of the player to diagnose.
 - Not compiled here (no Android SDK): build on CI.
 
+
+---
+
+Task: CI build fix (duplicate string resources)
+
+- Failure: mergeReleaseResources, "Found item String/save_frame more than one time" in values/strings.xml and values-en/strings.xml. frame_saved was duplicated the same way and would have been the next error.
+- Cause: save_frame and frame_saved were added twice in each file (an earlier pair near revert_all and a later pair near set_peek_sub).
+- Fix: removed the earlier pair in both files and kept the later pair (values: save_frame "حفظ اللقطة كصورة", frame_saved "تم حفظ اللقطة"; values-en: "Save Frame as Photo", "Frame saved"). Both strings.xml parse as valid XML, and no other duplicate resource names exist in values, values-en or values-night.
+- Used by: PlayerActivity (save_frame in the more menu) and VideoEditorActivity (IosMenu item).
+- Not compiled here (no Android SDK): build on CI.
