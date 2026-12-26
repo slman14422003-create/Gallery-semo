@@ -461,4 +461,12 @@
     <string name="glass_tinted">Tinted</string>
     <string name="set_peek">Hold to preview videos</string>
     <string name="set_peek_sub">Touch and hold a video to watch a silent preview without opening the player. Turn off to use touch and hold for selecting again.</string>
+    <string name="save_frame">Save Frame as Photo</string>
+    <string name="frame_saved">Frame saved</string>
+    <string name="show_selected">Show Selected</string>
+    <string name="show_all">Show All</string>
+    <string name="alb_captured">Captured by Me</string>
+    <string name="i_rating">Rating</string>
+    <string name="i_keywords">Keywords</string>
+    <string name="i_keywords_hint">Add Keywords</string>
 </resources>

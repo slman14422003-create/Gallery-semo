@@ -14,31 +14,38 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 /**
- * Hold a video thumbnail and a muted, looping preview of that video pops out of the tile (like the Samsung and
- * iPhone galleries) without opening the player. Let go and it shrinks back into the tile.
+ * Touch and hold a video tile: a muted, looping preview of that video lifts out of the tile (the way an iPhone
+ * context menu preview does) without opening the player. One spring (response 0.35 s, damping 0.8) drives the card
+ * growing out of the tile and the backdrop blur together; the card stays sharp while everything behind it blurs and
+ * dims. Let go and it settles back into the tile without a bounce.
  */
 final class VideoPeek {
     private final BaseActivity act;
     private final FrameLayout overlay;
+    private final View backdrop;
     private final FrameLayout card;
     private final TextureView tv;
     private final ImageView poster;
     private final View progress;
-    private final TextView label;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private MediaPlayer mp;
     private Surface surface;
     private boolean ended;
-    private int videoW, videoH;
-    private final float fromX, fromY, fromScale;
-    private final int pad;
+    private boolean laidOut;
+
+    // tile and card geometry in overlay coordinates
+    private final float tileCx, tileCy, tileW, tileH;
+    private final float tileRadius;
+    private final float cardRadius;
+    private float cardW, cardH;
+    private float p;                         // 0 = card is the tile, 1 = card at its final place (may overshoot)
+    private ValueAnimator anim;
+    private float rx, ry, rw, rh, rr;        // the visible window, in card coordinates (for the rounded outline)
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -46,8 +53,8 @@ final class VideoPeek {
             if (ended) return;
             try {
                 if (mp != null && mp.getDuration() > 0) {
-                    float p = mp.getCurrentPosition() / (float) mp.getDuration();
-                    progress.setScaleX(Math.max(0f, Math.min(1f, p)));
+                    float f = mp.getCurrentPosition() / (float) mp.getDuration();
+                    progress.setScaleX(Math.max(0f, Math.min(1f, f)));
                 }
             } catch (IllegalStateException ignored) {
             }
@@ -57,22 +64,33 @@ final class VideoPeek {
 
     private VideoPeek(BaseActivity act, Media m, Tile tile) {
         this.act = act;
-        pad = Ui.dp(act, 18);
+        float d = act.getResources().getDisplayMetrics().density;
+        tileRadius = 6f * d;
+        cardRadius = 24f * d;
         overlay = new FrameLayout(act);
-        overlay.setBackgroundColor(0x00000000);
         overlay.setClickable(true);
+
+        // everything behind the card blurs and dims (real backdrop blur when the glass engine is live)
+        GlassPanel glass = Glass.panel(act, Glass.find((android.app.Activity) act), 0f, 0x40000000);
+        glass.liquid(false).blurDp(16f).flatAlpha(0x8C);
+        backdrop = glass;
+        backdrop.setAlpha(0f);
+        overlay.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
         card = new FrameLayout(act);
         card.setBackgroundColor(Color.BLACK);
-        final float radius = Ui.dp(act, 28);
         card.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View v, Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
+                if (rw <= 0f) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), cardRadius);
+                } else {
+                    o.setRoundRect(Math.round(rx), Math.round(ry), Math.round(rx + rw), Math.round(ry + rh), rr);
+                }
             }
         });
         card.setClipToOutline(true);
-        card.setElevation(Ui.dp(act, 24));
+        card.setElevation(24f * d);
         card.setAlpha(0f);
 
         tv = new TextureView(act);
@@ -82,7 +100,7 @@ final class VideoPeek {
         poster.setImageDrawable(tile.thumb.getDrawable());
         card.addView(poster, new FrameLayout.LayoutParams(-1, -1));
 
-        label = new TextView(act);
+        TextView label = new TextView(act);
         label.setText(m.name);
         label.setTextColor(Color.WHITE);
         label.setTextSize(14);
@@ -102,17 +120,14 @@ final class VideoPeek {
 
         int[] loc = new int[2];
         tile.getLocationOnScreen(loc);
-        fromX = loc[0] + tile.getWidth() / 2f;
-        fromY = loc[1] + tile.getHeight() / 2f;
+        tileW = tile.getWidth();
+        tileH = tile.getHeight();
+        tileCx = loc[0] + tileW / 2f;
+        tileCy = loc[1] + tileH / 2f;
         int sw = act.getResources().getDisplayMetrics().widthPixels;
-        fromScale = Math.max(0.1f, tile.getWidth() / (sw * 0.86f));
-
-        // the card is as wide as 86% of the screen; its height follows the video once known (square until then)
         int w = Math.round(sw * 0.86f);
         int h = (m.w > 0 && m.h > 0) ? Math.round(w * m.h / (float) m.w) : w;
-        overlay.addView(card, new FrameLayout.LayoutParams(w, fit(w, h), Gravity.CENTER));
-        videoW = m.w;
-        videoH = m.h;
+        overlay.addView(card, new FrameLayout.LayoutParams(w, fit(h), Gravity.CENTER));
 
         tv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
@@ -136,38 +151,68 @@ final class VideoPeek {
         });
     }
 
-    /** Keeps the card inside the screen (tall videos are limited to 72% of the height). */
-    private int fit(int w, int h) {
+    /** Tall videos are limited to 72% of the screen height. */
+    private int fit(int h) {
         int max = Math.round(act.getResources().getDisplayMetrics().heightPixels * 0.72f);
         return Math.max(Ui.dp(act, 120), Math.min(h, max));
     }
 
     static VideoPeek show(BaseActivity act, Media m, Tile tile) {
-        VideoPeek p = new VideoPeek(act, m, tile);
+        VideoPeek v = new VideoPeek(act, m, tile);
         ViewGroup decor = (ViewGroup) act.getWindow().getDecorView();
-        decor.addView(p.overlay, new FrameLayout.LayoutParams(-1, -1));
-        p.card.setPivotX(p.card.getWidth() / 2f);
-        p.overlay.post(p::animateIn);
-        return p;
+        decor.addView(v.overlay, new FrameLayout.LayoutParams(-1, -1));
+        v.overlay.post(v::animateIn);
+        return v;
+    }
+
+    /**
+     * Places the card for spring progress {@code q}: it is the card at full size, scaled and cropped so that at 0 it
+     * exactly covers the tile (same centre crop as the thumbnail) and at 1 it is the whole card.
+     */
+    private void apply(float q) {
+        p = q;
+        if (!laidOut) return;
+        cardW = card.getWidth();
+        cardH = card.getHeight();
+        if (cardW <= 0f || cardH <= 0f) return;
+        int[] o = new int[2];
+        overlay.getLocationOnScreen(o);
+        float s0 = Math.max(tileW / cardW, tileH / cardH);
+        float k = Math.max(0f, Math.min(1.12f, q));
+        float s = s0 + (1f - s0) * k;
+        float winW = tileW + (cardW - tileW) * k;
+        float winH = tileH + (cardH - tileH) * k;
+        float cx = tileCx - o[0] + ((overlay.getWidth() / 2f) - (tileCx - o[0])) * k;
+        float cy = tileCy - o[1] + ((overlay.getHeight() / 2f) - (tileCy - o[1])) * k;
+        card.setPivotX(cardW / 2f);
+        card.setPivotY(cardH / 2f);
+        card.setScaleX(s);
+        card.setScaleY(s);
+        card.setTranslationX(cx - (card.getLeft() + cardW / 2f));
+        card.setTranslationY(cy - (card.getTop() + cardH / 2f));
+        // the rounded window that is visible, in the card's own (unscaled) coordinates
+        float lw = winW / s;
+        float lh = winH / s;
+        rx = (cardW - lw) / 2f;
+        ry = (cardH - lh) / 2f;
+        rw = lw;
+        rh = lh;
+        float c = Math.max(0f, Math.min(1f, q));
+        rr = (tileRadius + (cardRadius - tileRadius) * c) / s;
+        card.invalidateOutline();
+        card.setAlpha(1f);
+        backdrop.setAlpha(c);
     }
 
     private void animateIn() {
         if (ended) return;
-        int[] o = new int[2];
-        overlay.getLocationOnScreen(o);
-        float cx = card.getLeft() + card.getWidth() / 2f;
-        float cy = card.getTop() + card.getHeight() / 2f;
-        card.setTranslationX(fromX - o[0] - cx);
-        card.setTranslationY(fromY - o[1] - cy);
-        card.setScaleX(fromScale);
-        card.setScaleY(fromScale);
-        card.setAlpha(0f);
-        card.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).setDuration(380)
-                .setInterpolator(new OvershootInterpolator(1.05f)).start();
-        ValueAnimator dim = ValueAnimator.ofInt(0, 0x8C);
-        dim.setDuration(240);
-        dim.addUpdateListener(v -> overlay.setBackgroundColor((int) v.getAnimatedValue() << 24));
-        dim.start();
+        laidOut = true;
+        apply(0f);
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(550);
+        anim.setInterpolator(Springs.open());
+        anim.addUpdateListener(a -> apply((Float) a.getAnimatedValue()));
+        anim.start();
     }
 
     private void start(Uri uri) {
@@ -178,16 +223,15 @@ final class VideoPeek {
             mp.setSurface(surface);
             mp.setVolume(0f, 0f);
             mp.setLooping(true);
-            mp.setOnVideoSizeChangedListener((p, w, h) -> {
+            mp.setOnVideoSizeChangedListener((pl, w, h) -> {
                 if (w > 0 && h > 0) {
-                    videoW = w;
-                    videoH = h;
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) card.getLayoutParams();
                     int cw = lp.width;
-                    int ch = fit(cw, Math.round(cw * h / (float) w));
+                    int ch = fit(Math.round(cw * h / (float) w));
                     if (lp.height != ch) {
                         lp.height = ch;
                         card.setLayoutParams(lp);
+                        card.post(() -> apply(p));
                     }
                     int tw = cw;
                     int th = Math.round(cw * h / (float) w);
@@ -198,31 +242,32 @@ final class VideoPeek {
                     tv.setLayoutParams(new FrameLayout.LayoutParams(tw, th, Gravity.CENTER));
                 }
             });
-            mp.setOnInfoListener((p, what, extra) -> {
+            mp.setOnInfoListener((pl, what, extra) -> {
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                     poster.animate().alpha(0f).setDuration(160).start();
                     return true;
                 }
                 return false;
             });
-            mp.setOnPreparedListener(p -> {
+            mp.setOnPreparedListener(pl -> {
                 if (!ended) {
-                    p.start();
+                    pl.start();
                     ui.post(tick);
                 }
             });
-            mp.setOnErrorListener((p, what, extra) -> true);
+            mp.setOnErrorListener((pl, what, extra) -> true);
             mp.prepareAsync();
         } catch (Exception e) {
             // the preview just stays on the poster frame
         }
     }
 
-    /** Finger lifted: shrink back into the tile and release the player. */
+    /** Finger lifted: the card settles back into the tile (no bounce) and the player is released. */
     void dismiss() {
         if (ended) return;
         ended = true;
         ui.removeCallbacksAndMessages(null);
+        if (anim != null) anim.cancel();
         try {
             if (mp != null) {
                 mp.stop();
@@ -232,19 +277,18 @@ final class VideoPeek {
         }
         mp = null;
         if (surface != null) surface.release();
-        int[] o = new int[2];
-        overlay.getLocationOnScreen(o);
-        float cx = card.getLeft() + card.getWidth() / 2f;
-        float cy = card.getTop() + card.getHeight() / 2f;
-        card.animate().translationX(fromX - o[0] - cx).translationY(fromY - o[1] - cy).scaleX(fromScale).scaleY(fromScale)
-                .alpha(0f).setDuration(240).setInterpolator(new DecelerateInterpolator(1.4f))
-                .withEndAction(() -> {
-                    ViewGroup p = (ViewGroup) overlay.getParent();
-                    if (p != null) p.removeView(overlay);
-                }).start();
-        ValueAnimator dim = ValueAnimator.ofInt(0x8C, 0);
-        dim.setDuration(220);
-        dim.addUpdateListener(v -> overlay.setBackgroundColor((int) v.getAnimatedValue() << 24));
-        dim.start();
+        final float from = p;
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(420);
+        anim.setInterpolator(Springs.close());
+        anim.addUpdateListener(a -> apply(from * (1f - (Float) a.getAnimatedValue())));
+        anim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                ViewGroup parent = (ViewGroup) overlay.getParent();
+                if (parent != null) parent.removeView(overlay);
+            }
+        });
+        anim.start();
     }
 }

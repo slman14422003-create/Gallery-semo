@@ -466,4 +466,12 @@
     <string name="glass_tinted">معتّم</string>
     <string name="set_peek">معاينة الفيديو بالضغط المطوّل</string>
     <string name="set_peek_sub">اضغط مطوّلًا على فيديو لتشاهد معاينة صامتة بدون فتح المشغّل. أطفئه لتعود الضغطة المطوّلة للتحديد.</string>
+    <string name="save_frame">حفظ اللقطة كصورة</string>
+    <string name="frame_saved">تم حفظ اللقطة</string>
+    <string name="show_selected">عرض المحدد</string>
+    <string name="show_all">عرض الكل</string>
+    <string name="alb_captured">التقطتها أنا</string>
+    <string name="i_rating">التقييم</string>
+    <string name="i_keywords">الكلمات المفتاحية</string>
+    <string name="i_keywords_hint">أضف كلمات مفتاحية</string>
 </resources>

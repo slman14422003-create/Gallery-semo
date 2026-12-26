@@ -138,3 +138,16 @@ Task: Liquid Glass round 2 (clear glass, iOS 27 tab bar, full-bleed media, video
 - Video peek: hold a video tile (setting video_peek, default on) and VideoPeek pops a muted looping MediaPlayer preview out of the tile; lifting the finger shrinks it back. MediaGrid.endPeek() is called from the touch interceptor on UP / CANCEL. With the setting off, the hold selects as before.
 - Not compiled here: check on CI. Look at: nav lens press on the A16, Dlg card after glassify, the peek card on tall videos.
 
+---
+
+Task: Liquid Glass round 3 (feedback fixes + documented iOS 27 Photos features)
+
+- Sources read for iOS 27 (not guessed): MacRumors "What's New in the iOS 27 Photos App" (star ratings and keywords, Save Video Frame as Photo, Show Selected, Captured by Me, AI tools Clean Up / Extend / Reframe, slideshows, shared albums), MacRumors / 9to5Mac on the Liquid Glass slider, MacStories iOS 26 review (long press on the tab bar turns the highlight into a selection bubble with lensing and chromatic aberration), a context-menu write-up (one spring, response 0.35 and damping 0.8, drives the lift, the blur and the menu together; the backdrop must be a real blur, the preview stays sharp).
+- Tab bar: back to two tabs (Library, Collections) plus Search as its own round glass capsule (Photos does it that way). The lens swells to x1.32 / y1.68 so it escapes the bar top and bottom: NavBar now turns clipChildren / clipToPadding off on every ancestor of the bar (that clipping was what kept the bubble inside).
+- Viewer: the film strip is gone (stripOn = false); it was the paging lag suspect.
+- VideoPeek was rewritten: Springs.Interp (exact spring solution; Springs.open() = response 0.35 / damping 0.8, Springs.close() = no bounce) drives one progress value. The card is the full-size card scaled and clipped (rounded outline window) so at 0 it covers the tile with the same centre crop as the thumbnail and at 1 it is the whole card; the backdrop is a real GlassPanel blur of the grid fading with the same progress.
+- iOS 27 features added: Meta (ratings 1-5 and keywords, JSON in prefs key meta_v1; InfoSheet has the stars and a keywords field; SmartSearch finds keywords); Save Frame as Photo (player more menu, MediaMetadataRetriever at the current position, Pictures/Frames); Show Selected (select menu in MediaGrid, onlySelected filter); Captured by Me (Album.CAPTURED, the Camera folder).
+- NOT done (and why): AI Clean Up / Extend / Reframe (need Apple Intelligence-class models), slideshow with transitions and music, shared albums, iCloud sync, rating filter, Identity Documents collection.
+- Player full-size report: not reproduced from the code (stage is match_parent and edge to edge, AspectFrame fits the video). Needs a screenshot of the player to diagnose.
+- Not compiled here (no Android SDK): build on CI.
+

@@ -1611,6 +1611,31 @@ public class PlayerActivity extends BaseActivity {
         hudShow(getString(orient == 0 ? R.string.rot_auto : orient == 1 ? R.string.rot_land : R.string.rot_port));
     }
 
+    /** iOS 27: pause on the frame you like and save it as a photo (Pictures/Frames), full resolution. */
+    private void saveFrame() {
+        if (engine == null) return;
+        final Media m = playlist.get(idx);
+        final long pos = engine.position();
+        new Thread(() -> {
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            try {
+                r.setDataSource(this, m.uri);
+                android.graphics.Bitmap b = r.getFrameAtTime(pos * 1000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+                if (b == null) throw new IllegalStateException("frame");
+                MediaSaver.savePicture(this, b, MediaSaver.JPEG, 95, "Frames", "FRAME_");
+                Library.reloadSoon(this);
+                runOnUiThread(() -> hudShow(getString(R.string.frame_saved)));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, R.string.error, Toast.LENGTH_SHORT).show());
+            } finally {
+                try {
+                    r.release();
+                } catch (Exception ignored) {
+                }
+            }
+        }).start();
+    }
+
     private void showMore(View anchor) {
         List<PullDown.Row> rows = new ArrayList<>();
         rows.add(PullDown.action(getString(loop ? R.string.loop_on : R.string.t_loop), R.drawable.ic_refresh, () -> {
@@ -1620,6 +1645,7 @@ public class PlayerActivity extends BaseActivity {
         }));
         rows.add(PullDown.action(getString(R.string.t_pip), R.drawable.ic_play, this::enterPip));
         rows.add(PullDown.action(getString(R.string.info), R.drawable.ic_info, () -> InfoSheet.show(this, playlist.get(idx))));
+        rows.add(PullDown.action(getString(R.string.save_frame), R.drawable.ic_image, this::saveFrame));
         rows.add(PullDown.separator());
         rows.add(PullDown.action(getString(R.string.set_engine), R.drawable.ic_play_fill, this::toggleEngine));
         PullDown.show(this, anchor, rows);

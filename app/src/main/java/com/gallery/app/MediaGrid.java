@@ -589,6 +589,8 @@ public class MediaGrid extends LinearLayout {
         return q.matches(m, fav);
     }
 
+    private boolean onlySelected;       // iOS 27 "Show Selected": only the checked items are shown
+
     private void rebuild() {
         rebuild(false);
     }
@@ -613,6 +615,7 @@ public class MediaGrid extends LinearLayout {
         final List<Media> srcSnapshot = new ArrayList<>(source);
         final int f = filter;
         final SmartSearch.Query q = SmartSearch.parse(query);
+        final java.util.Set<String> onlyKeys = onlySelected ? new java.util.HashSet<>(sel) : null;
         final boolean byAdded = Store.intPref(act, "sort", 0) == 1;
         final int gm = Store.intPref(act, "group", 1);
 
@@ -621,7 +624,10 @@ public class MediaGrid extends LinearLayout {
             List<Object> newItems = new ArrayList<>();
             DiffUtil.DiffResult diffResult = null;
             try {
-                for (Media m : srcSnapshot) if (matches(m, f, q)) newShown.add(m);
+                for (Media m : srcSnapshot) {
+                    if (onlyKeys != null && !onlyKeys.contains(m.key())) continue;
+                    if (matches(m, f, q)) newShown.add(m);
+                }
                 if (byAdded) {
                     Collections.sort(newShown, (a, b) -> Long.compare(Math.max(b.added, 0), Math.max(a.added, 0)));
                 } else {
@@ -843,7 +849,10 @@ public class MediaGrid extends LinearLayout {
     private void exitSelect() {
         endDrag();
         selecting = false;
+        boolean wasOnly = onlySelected;
+        onlySelected = false;
         sel.clear();
+        if (wasOnly) rebuild();
         selectChanged();
         updateHeader();
         notifyWindow();
@@ -880,6 +889,12 @@ public class MediaGrid extends LinearLayout {
         boolean all = !shown.isEmpty() && sel.size() == shown.size();
         menu.add(PullDown.action(act.getString(all ? R.string.deselect_all : R.string.select_all), R.drawable.ic_check_circle, this::selectAll));
         if (!sel.isEmpty()) menu.add(PullDown.action(act.getString(R.string.favorite), R.drawable.ic_heart, this::toggleFavSelected));
+        if (!sel.isEmpty() || onlySelected) {
+            menu.add(PullDown.action(act.getString(onlySelected ? R.string.show_all : R.string.show_selected), R.drawable.ic_check_circle, () -> {
+                onlySelected = !onlySelected;
+                rebuild();
+            }));
+        }
         popup = PullDown.show(act, anchor, menu);
     }
 

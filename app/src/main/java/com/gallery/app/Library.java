@@ -193,6 +193,11 @@ public final class Library {
                 || b.contains("screenrecord");
     }
 
+    /** iOS 27 "Captured by Me": what this phone's camera took (the Camera folder), without screenshots or saved images. */
+    private static boolean isCaptured(Media m) {
+        return "Camera".equalsIgnoreCase(m.bucket);
+    }
+
     public static List<Media> itemsFor(Context c, int kind, long bucketId) {
         ensureFavs(c);
         List<Media> out = new ArrayList<>();
@@ -208,6 +213,9 @@ public final class Library {
                 case Album.SHOTS:
                     ok = isShots(m.bucket);
                     break;
+                case Album.CAPTURED:
+                    ok = isCaptured(m);
+                    break;
                 default:
                     ok = m.bucketId == bucketId;
             }
@@ -221,7 +229,8 @@ public final class Library {
         ensureFavs(c);
         List<Media> snap = all;
         Map<Long, Album> map = new LinkedHashMap<>();
-        Album fav = new Album(), vids = new Album(), shots = new Album();
+        Album fav = new Album(), vids = new Album(), shots = new Album(), cap = new Album();
+        cap.kind = Album.CAPTURED;
         fav.kind = Album.FAVORITES;
         vids.kind = Album.VIDEOS;
         shots.kind = Album.SHOTS;
@@ -229,6 +238,7 @@ public final class Library {
             if (FAVS.contains(m.key())) add(fav, m);
             if (m.video) add(vids, m);
             if (isShots(m.bucket)) add(shots, m);
+            if (isCaptured(m)) add(cap, m);
             Album a = map.get(m.bucketId);
             if (a == null) {
                 a = new Album();
@@ -248,9 +258,11 @@ public final class Library {
         fav.name = c.getString(R.string.alb_favorites);
         vids.name = c.getString(R.string.alb_videos);
         shots.name = c.getString(R.string.alb_screenshots);
+        cap.name = c.getString(R.string.alb_captured);
         if (fav.count > 0) out.add(fav);
         if (vids.count > 0) out.add(vids);
         if (shots.count > 0) out.add(shots);
+        if (cap.count > 0) out.add(cap);
         out.addAll(real);
         return out;
     }

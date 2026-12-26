@@ -162,7 +162,7 @@ public class ViewerActivity extends BaseActivity {
 
         viewerBg = Ui.color(this, R.color.bg);
         ink = Appearance.isNight(this) ? 0xFFFFFFFF : Ui.color(this, R.color.accent);
-        stripOn = list.size() > 1;
+        stripOn = false;        // no film strip: the photos page by swiping, like the iPhone
 
         final FrameLayout root = new FrameLayout(this);
         setContentView(root);

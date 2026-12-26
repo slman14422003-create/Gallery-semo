@@ -281,7 +281,8 @@ public class AlbumsView extends LinearLayout {
             else iv.setImageDrawable(new ColorDrawable(Ui.color(act, R.color.surface_high)));
             int icon = a.kind == Album.FAVORITES ? R.drawable.ic_heart_fill
                     : a.kind == Album.VIDEOS ? R.drawable.ic_video
-                    : a.kind == Album.SHOTS ? R.drawable.ic_aspect : 0;
+                    : a.kind == Album.SHOTS ? R.drawable.ic_aspect
+                    : a.kind == Album.CAPTURED ? R.drawable.ic_camera : 0;
             kind.setVisibility(icon == 0 ? GONE : VISIBLE);
             if (icon != 0) kind.setImageResource(icon);
             v.setOnClickListener(x -> {

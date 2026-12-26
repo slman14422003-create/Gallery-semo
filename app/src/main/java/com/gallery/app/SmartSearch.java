@@ -114,7 +114,7 @@ final class SmartSearch {
             if (!text.isEmpty()) {
                 if (dateFmt == null) dateFmt = new SimpleDateFormat("yyyy MMMM MM-dd", Locale.getDefault());
                 String hay = norm(m.name + " " + m.bucket + " " + m.mime + " " + (m.video ? "video فيديو mp4" : "image photo صورة")
-                        + (m.isGif() ? " gif" : "") + " " + dateFmt.format(new Date(m.date())));
+                        + (m.isGif() ? " gif" : "") + " " + Meta.keywords(m) + " " + dateFmt.format(new Date(m.date())));
                 for (String t : text) if (!hay.contains(t)) return false;
             }
             return true;

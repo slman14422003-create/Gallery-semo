@@ -21,15 +21,16 @@ import android.widget.TextView;
 
 
 /**
- * iOS 27 floating tab bar: one glass capsule with three tabs (Library, Collections, Search). The selection is a glass
- * lens: press it and it swells out of the bar into a bubble that magnifies what is behind it. With a {@link GlassSource} the bar floats over the content (the photos scroll
+ * Floating tab bar (Photos): a glass capsule with two tabs (Library, Collections) and Search as its own round glass
+ * capsule beside it. The selection is a glass lens: press it and it swells out of the bar, taller than the bar itself,
+ * into a bubble that magnifies what is behind it. With a {@link GlassSource} the bar floats over the content (the photos scroll
  * underneath and are blurred through the glass); without one (Settings) it is a plain capsule at the bottom.
  * Settings is not a tab: it is the round button in the Collections header.
  */
 final class NavBar {
     static final int PHOTOS = 0, ALBUMS = 1, SEARCH = 2, SETTINGS = 3;
-    private static final int TABS = 3;      // capsule tabs: Library, Collections, Search (iOS 27 puts search back inside the bar)
-    private static final int COUNT = 3;
+    private static final int TABS = 2;      // capsule tabs: Library, Collections
+    private static final int COUNT = 3;     // capsule tabs + the separate round search button
     private static final long DURATION = 240;
     private static final ArgbEvaluator ARGB = new ArgbEvaluator();
 
@@ -101,6 +102,10 @@ final class NavBar {
             ((LinearLayout) root).addView(row, lp);
         }
         n.apply(selected, false);
+        for (android.view.ViewParent p = row.getParent(); p instanceof ViewGroup; p = p.getParent()) {
+            ((ViewGroup) p).setClipChildren(false);       // the lens swells out of the bar, over the content around it
+            ((ViewGroup) p).setClipToPadding(false);
+        }
         return n;
     }
 
@@ -178,6 +183,30 @@ final class NavBar {
             icons[i] = icon;
             names[i] = t;
         }
+
+        // Search: its own round glass capsule next to the tab bar
+        FrameLayout circle;
+        if (target != null) {
+            GlassPanel g = new GlassPanel(a);
+            Glass.apply(g, target, -1, Glass.overlay(a));
+            circle = g;
+        } else {
+            circle = new FrameLayout(a);
+            circle.setBackgroundResource(R.drawable.bg_nav_circle);
+        }
+        circle.setElevation(Ui.dp(a, 10));
+        circle.setContentDescription(a.getString(labelRes[SEARCH]));
+        ImageView si = new ImageView(a);
+        si.setImageResource(iconRes[SEARCH]);
+        si.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        circle.addView(si, new FrameLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 26), Gravity.CENTER));
+        hook(circle, SEARCH);
+        circle.setTag(R.id.tag_elastic, Boolean.TRUE);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(a, 64), Ui.dp(a, 64));
+        cp.setMarginStart(Ui.dp(a, 10));
+        row.addView(circle, cp);
+        items[SEARCH] = circle;
+        icons[SEARCH] = si;
     }
 
     private void hook(View v, final int idx) {
@@ -311,8 +340,8 @@ final class NavBar {
 
     private void setLift(float p) {
         liftP = p;
-        thumb.setScaleX(1f + 0.26f * p);
-        thumb.setScaleY(1f + 0.55f * p);
+        thumb.setScaleX(1f + 0.32f * p);
+        thumb.setScaleY(1f + 0.68f * p);
         if (thumb instanceof GlassPanel) ((GlassPanel) thumb).backdropAlpha(Math.min(1f, p * 1.4f));
     }
 

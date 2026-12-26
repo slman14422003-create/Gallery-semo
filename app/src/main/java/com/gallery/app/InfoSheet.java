@@ -22,6 +22,9 @@ final class InfoSheet {
         final LinearLayout box = Ui.box(a);
         ScrollView sv = new ScrollView(a);
         sv.addView(box);
+        Meta.ensure(a);
+        ratingRow(a, box, m);
+        keywordsRow(a, box, m);
         row(a, box, R.string.i_name, m.name);
         row(a, box, R.string.i_date, Fmt.dateLong(m.date()));
         row(a, box, R.string.i_size, Fmt.size(m.size));
@@ -139,6 +142,80 @@ final class InfoSheet {
         } finally {
             ex.release();
         }
+    }
+
+    /** iOS 27: rate a photo or video from one to five stars (tap the same star again to clear it). */
+    private static void ratingRow(final BaseActivity a, LinearLayout box, final Media m) {
+        TextView l = new TextView(a);
+        l.setText(R.string.i_rating);
+        l.setTextSize(12.5f);
+        l.setTextColor(Ui.color(a, R.color.text_hint));
+        l.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        box.addView(l);
+        final LinearLayout stars = new LinearLayout(a);
+        stars.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] st = new TextView[5];
+        for (int i = 0; i < 5; i++) {
+            final int n = i + 1;
+            TextView s = new TextView(a);
+            s.setTextSize(28);
+            s.setGravity(android.view.Gravity.CENTER);
+            s.setPadding(0, 0, Ui.dp(a, 6), 0);
+            s.setClickable(true);
+            s.setTag(R.id.tag_elastic, Boolean.TRUE);
+            s.setOnClickListener(v -> {
+                int now = Meta.rating(m) == n ? 0 : n;
+                Meta.setRating(a, m, now);
+                paintStars(a, st, now);
+            });
+            st[i] = s;
+            stars.addView(s);
+        }
+        paintStars(a, st, Meta.rating(m));
+        box.addView(stars);
+    }
+
+    private static void paintStars(BaseActivity a, TextView[] st, int r) {
+        for (int i = 0; i < st.length; i++) {
+            st[i].setText(i < r ? "\u2605" : "\u2606");
+            st[i].setTextColor(i < r ? 0xFFFFC21A : Ui.color(a, R.color.text_hint));
+        }
+    }
+
+    /** iOS 27: free keywords that the search then finds. */
+    private static void keywordsRow(final BaseActivity a, LinearLayout box, final Media m) {
+        TextView l = new TextView(a);
+        l.setText(R.string.i_keywords);
+        l.setTextSize(12.5f);
+        l.setTextColor(Ui.color(a, R.color.text_hint));
+        l.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        l.setPadding(0, Ui.dp(a, 10), 0, 0);
+        box.addView(l);
+        android.widget.EditText e = new android.widget.EditText(a);
+        e.setHint(R.string.i_keywords_hint);
+        e.setText(Meta.keywords(m));
+        e.setTextSize(15);
+        e.setSingleLine(true);
+        e.setTextColor(Ui.color(a, R.color.text_primary));
+        e.setHintTextColor(Ui.color(a, R.color.text_hint));
+        e.setBackground(null);
+        e.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 6));
+        e.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int st, int c, int af) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int st, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                Meta.setKeywords(a, m, s.toString());
+            }
+        });
+        box.addView(e);
     }
 
     private static void row(BaseActivity a, LinearLayout box, int label, String value) {
