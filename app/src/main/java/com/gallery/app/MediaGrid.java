@@ -96,12 +96,14 @@ public class MediaGrid extends LinearLayout {
     private float downX, downY;
     private boolean liftArmed, liftOnly;
     private View liftView;
-    private final Runnable armLift = () -> {
+    private final Runnable armLift = this::onArmLift;
+
+    private void onArmLift() {
         if (dragSelect && !liftArmed) {
             liftArmed = true;
             rv.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
-    };
+    }
     private final int touchSlop;
     private int navInsetPx;
     private LinearLayout selBar;

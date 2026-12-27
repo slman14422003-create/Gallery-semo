@@ -203,3 +203,10 @@ Task: drag photos out of the grid / group selection
 - Strings: grid_drag_hint (ar, en), shown once via Store flag.
 - Videos still show the hold-to-peek preview on long press; dropping videos out works once they are selected (select first, then long press the selected tile).
 - Not compiled here (no Android SDK): build on CI.
+
+---
+
+Fix: CI compile error in MediaGrid (v1.0.68)
+
+- Error: "variable rv might not have been initialized" at MediaGrid.java:102. Cause: the armLift Runnable was a field-initializer lambda that used the blank final field rv. Fixed by making it a method reference to onArmLift().
+- Rule for next edits: never touch blank final fields (rv and similar) from lambdas in field initializers; use a method.
