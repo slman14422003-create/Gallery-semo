@@ -161,3 +161,45 @@ Task: CI build fix (duplicate string resources)
 - Fix: removed the earlier pair in both files and kept the later pair (values: save_frame "حفظ اللقطة كصورة", frame_saved "تم حفظ اللقطة"; values-en: "Save Frame as Photo", "Frame saved"). Both strings.xml parse as valid XML, and no other duplicate resource names exist in values, values-en or values-night.
 - Used by: PlayerActivity (save_frame in the more menu) and VideoEditorActivity (IosMenu item).
 - Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: crop then Done does not save (investigation)
+
+- Traced the whole path: EditorView crop drag -> cropToState -> EditState (cl/ct/cr/cb) -> ImageEditorActivity.save() -> doSave() -> Renderer.finish (transform, crop, color, overlays) -> MediaSaver.savePicture (new file in Pictures/Edited) -> Library.reloadSoon. No deterministic bug found by reading; Renderer.finish recycling order is correct and EditState.changed() counts a crop.
+- Hardening applied: EditorView.cropToState clamps to 0..1, ignores zero-size or inverted rectangles (no NaN / sliver crops reach EditState); Renderer.cropRect treats NaN as the full image; doSave failure toast now shows the exception class and message instead of the bare generic error.
+- Next step: build on CI, reproduce on device (crop, Done, Save in the dialog), and read the toast text if it fails. Remember the editor saves a NEW copy in Pictures/Edited; it does not overwrite the original.
+- Still open from the user's list: iOS 27 object lift / sticker / multi-select / offline live text features (not started).
+- Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: iOS 27 style for existing lift / sticker / OCR / selection UI with economical animation
+
+- StickerLift.Layer menu: horizontal dark pill replaced by a vertical glass card (232dp wide, 22dp corners, hairline dividers, label at the start and icon at the end for Copy / Share / Save as sticker / Edit). Added drawable ic_copy.
+- Animation budget: removed the infinite glow pulse (static glow), removed the overshoot pop (180ms decelerate, 3% scale), dim 120ms, menu 150ms with no start delay, fades 90-120ms, dismiss 110ms.
+- OcrLayer passive sweep 950ms -> 500ms; SelectBar show 340ms -> 200ms, hide 240ms -> 150ms.
+- Not changed: segmentation (SegModel), drag and drop, StickerEditor logic, live text engine.
+- Still open: tap-to-lift without long press, animated stickers, offline live text audit, multi-select drag between items.
+- Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: iOS 27 features, round 2
+
+- PhotoView: subject lift now fires 280ms after the finger lands (own runnable, cancelled on move past touch slop, second finger, up or cancel); the system long press stays as a fallback and is ignored once the lift fired; the tap that would toggle the viewer bars is suppressed after a lift.
+- Offline audit (no change needed): ML Kit text-recognition is the bundled artifact (not Play Services), Tesseract data (ara, eng) is bundled into assets by fetchTessdata, and the u2netp.onnx cut-out model is bundled by fetchSegModel; both fall back to a one-time download only if the build machine was offline.
+- Decision: single tap on a subject is NOT used for lifting because a tap toggles the viewer bars; the fast hold replaces it.
+- Still open: animated stickers (sticker from video / live photo), drag between items in multi-select, face / pet specific detection.
+- Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: drag photos out of the grid / group selection
+
+- MediaGrid: long press on an unselected photo selects it and starts swipe-select as before; if the finger then stays still 300ms (liftArmed, tick haptic) and moves past touch slop, the selected photos are picked up with startDragAndDrop (DRAG_FLAG_GLOBAL + GLOBAL_URI_READ, ClipData with every URI and its mime, up to 200). Moving before the 300ms keeps swipe-select.
+- Long press on an already selected photo skips swipe-select and lifts the whole selection immediately on the first move (liftOnly). Swiping sideways from a tile in selection mode still toggles/range-selects.
+- Drag shadow (GridShadow): the pressed tile with up to two photos stacked behind and a blue count badge when more than one.
+- Strings: grid_drag_hint (ar, en), shown once via Store flag.
+- Videos still show the hold-to-peek preview on long press; dropping videos out works once they are selected (select first, then long press the selected tile).
+- Not compiled here (no Android SDK): build on CI.

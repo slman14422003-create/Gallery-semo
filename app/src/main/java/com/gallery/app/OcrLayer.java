@@ -96,8 +96,8 @@ final class OcrLayer {
         if (passive) {
             flash = 0f;
             sweepAnim = ValueAnimator.ofFloat(0f, 1f);
-            sweepAnim.setStartDelay(120);
-            sweepAnim.setDuration(950);
+            sweepAnim.setStartDelay(60);
+            sweepAnim.setDuration(500);
             sweepAnim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
             sweepAnim.addUpdateListener(a -> {
                 sweep = (float) a.getAnimatedValue();

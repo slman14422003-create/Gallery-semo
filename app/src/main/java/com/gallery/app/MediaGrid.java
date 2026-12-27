@@ -1,7 +1,12 @@
 package com.gallery.app;
 
+import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.view.HapticFeedbackConstants;
@@ -89,6 +94,14 @@ public class MediaGrid extends LinearLayout {
     private int scrollDir;
     private int downPos = -1;
     private float downX, downY;
+    private boolean liftArmed, liftOnly;
+    private View liftView;
+    private final Runnable armLift = () -> {
+        if (dragSelect && !liftArmed) {
+            liftArmed = true;
+            rv.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
+    };
     private final int touchSlop;
     private int navInsetPx;
     private LinearLayout selBar;
@@ -351,6 +364,13 @@ public class MediaGrid extends LinearLayout {
                 if (act != MotionEvent.ACTION_MOVE) return;
                 dragX = e.getX();
                 dragY = e.getY();
+                boolean far = Math.hypot(dragX - downX, dragY - downY) > touchSlop;
+                if (far && !liftArmed) r.removeCallbacks(armLift);
+                if (far && liftArmed) {
+                    startExternalDrag();
+                    return;
+                }
+                if (liftOnly) return;
                 float top = r.getPaddingTop() + Ui.dp(act0(), 36);
                 float bottom = r.getHeight() - Ui.dp(act0(), 120);
                 int dir = dragY < top ? -1 : dragY > bottom ? 1 : 0;
@@ -908,6 +928,72 @@ public class MediaGrid extends LinearLayout {
         }
     }
 
+    /** Picks up the selected photos and hands them to the system drag and drop, so they can be dropped into any other app. */
+    private void startExternalDrag() {
+        List<Media> list = selected();
+        View from = liftView;
+        endDrag();
+        if (list.isEmpty() || from == null) return;
+        int n = Math.min(list.size(), 200);
+        String[] types = new String[n];
+        for (int i = 0; i < n; i++) {
+            Media m = list.get(i);
+            types[i] = m.mime == null || m.mime.isEmpty() ? (m.video ? "video/*" : "image/*") : m.mime;
+        }
+        ClipData clip = new ClipData(new ClipDescription("media", types), new ClipData.Item(list.get(0).uri));
+        for (int i = 1; i < n; i++) clip.addItem(new ClipData.Item(list.get(i).uri));
+        int flags = View.DRAG_FLAG_GLOBAL | View.DRAG_FLAG_GLOBAL_URI_READ;
+        boolean ok;
+        try {
+            ok = rv.startDragAndDrop(clip, new GridShadow(from, n), null, flags);
+        } catch (RuntimeException e) {
+            ok = false;
+        }
+        if (ok) rv.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** The tile under the finger with up to two more behind it and a count badge, like a stack of photos. */
+    private static final class GridShadow extends View.DragShadowBuilder {
+        private final int count;
+        private final int off;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        GridShadow(View v, int count) {
+            super(v);
+            this.count = count;
+            off = Math.round(v.getResources().getDisplayMetrics().density * 6f);
+        }
+
+        @Override
+        public void onProvideShadowMetrics(Point size, Point touch) {
+            int w = getView().getWidth(), h = getView().getHeight();
+            int extra = Math.min(2, count - 1) * off;
+            size.set(w + extra, h + extra);
+            touch.set(w / 2, h / 2);
+        }
+
+        @Override
+        public void onDrawShadow(Canvas canvas) {
+            View v = getView();
+            int layers = Math.min(2, count - 1);
+            paint.setColor(0xFF8E8E93);
+            for (int i = layers; i >= 1; i--) {
+                canvas.drawRoundRect(i * off, i * off, v.getWidth() + i * off, v.getHeight() + i * off, off, off, paint);
+            }
+            v.draw(canvas);
+            if (count > 1) {
+                float r = off * 2.2f;
+                float cx = v.getWidth() - r * 0.4f, cy = r * 0.9f;
+                paint.setColor(0xFF0A84FF);
+                canvas.drawCircle(cx, cy, r, paint);
+                paint.setColor(0xFFFFFFFF);
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(r * 1.15f);
+                canvas.drawText(String.valueOf(count), cx, cy + r * 0.4f, paint);
+            }
+        }
+    }
+
     private void beginDrag(int pos, boolean add) {
         dragSelect = true;
         dragAdd = add;
@@ -921,6 +1007,10 @@ public class MediaGrid extends LinearLayout {
     }
 
     private void endDrag() {
+        rv.removeCallbacks(armLift);
+        liftArmed = false;
+        liftOnly = false;
+        liftView = null;
         dragSelect = false;
         scrollDir = 0;
         lastDragPos = -1;
@@ -1081,7 +1171,23 @@ public class MediaGrid extends LinearLayout {
                 }
                 if (!selecting) enterSelect();
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                beginDrag(pos, !sel.contains(cur.key()));
+                liftView = v;
+                if (sel.contains(cur.key())) {
+                    dragSelect = true;
+                    liftOnly = true;
+                    liftArmed = true;
+                    scrollDir = 0;
+                } else {
+                    beginDrag(pos, true);
+                    liftOnly = false;
+                    liftArmed = false;
+                    rv.removeCallbacks(armLift);
+                    rv.postDelayed(armLift, 300);
+                }
+                if (!Store.flag(act, "grid_drag_hint")) {
+                    Store.setFlag(act, "grid_drag_hint", true);
+                    Toast.makeText(act, R.string.grid_drag_hint, Toast.LENGTH_LONG).show();
+                }
                 return true;
             });
             return holder;

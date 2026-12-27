@@ -58,8 +58,10 @@ final class Renderer {
     }
 
     static Rect cropRect(Bitmap b, EditState s) {
-        int l = Math.round(s.cl * b.getWidth()), t = Math.round(s.ct * b.getHeight());
-        int r = Math.round(s.cr * b.getWidth()), bt = Math.round(s.cb * b.getHeight());
+        float fl = Float.isNaN(s.cl) ? 0f : s.cl, ft = Float.isNaN(s.ct) ? 0f : s.ct;
+        float fr = Float.isNaN(s.cr) ? 1f : s.cr, fb = Float.isNaN(s.cb) ? 1f : s.cb;
+        int l = Math.round(fl * b.getWidth()), t = Math.round(ft * b.getHeight());
+        int r = Math.round(fr * b.getWidth()), bt = Math.round(fb * b.getHeight());
         l = Math.max(0, Math.min(l, b.getWidth() - 2));
         t = Math.max(0, Math.min(t, b.getHeight() - 2));
         r = Math.max(l + 2, Math.min(r, b.getWidth()));

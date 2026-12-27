@@ -467,4 +467,5 @@
     <string name="i_rating">Rating</string>
     <string name="i_keywords">Keywords</string>
     <string name="i_keywords_hint">Add Keywords</string>
+    <string name="grid_drag_hint">Touch and hold a photo, then slide to select a group, or pause a moment and drag it into any app</string>
 </resources>

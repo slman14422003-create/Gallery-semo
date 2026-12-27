@@ -136,14 +136,14 @@ final class SelectBar {
         row.setVisibility(View.VISIBLE);
         row.setAlpha(0f);
         row.setTranslationY(Ui.dp(a, 90));
-        row.animate().alpha(1f).translationY(0f).setDuration(340)
+        row.animate().alpha(1f).translationY(0f).setDuration(200)
                 .setInterpolator(new DecelerateInterpolator(1.8f)).start();
     }
 
     private void hide() {
         shown = false;
         row.animate().cancel();
-        row.animate().alpha(0f).translationY(Ui.dp(a, 90)).setDuration(240)
+        row.animate().alpha(0f).translationY(Ui.dp(a, 90)).setDuration(150)
                 .setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f))
                 .withEndAction(() -> {
                     if (!shown) row.setVisibility(View.GONE);

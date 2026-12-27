@@ -43,7 +43,7 @@ public class PhotoView extends AppCompatImageView {
     private LongListener longListener;
     private DragOut dragOut;
     private boolean fingerDown;
-    private float lastX, lastY, armX, armY;
+    private float lastX, lastY, armX, armY, downX, downY;
     private OcrLayer layer;
     private boolean layerActive;
     private final ScaleGestureDetector scaleDetector;
@@ -81,14 +81,13 @@ public class PhotoView extends AppCompatImageView {
 
             @Override
             public void onLongPress(MotionEvent e) {
-                if (longListener == null || layerActive || scaleDetector.isInProgress()) return;
-                if (layer != null && layer.isOverText(e.getX(), e.getY())) return;
-                float[] f = toFraction(e.getX(), e.getY());
-                longListener.onLong(f == null ? -1f : f[0], f == null ? -1f : f[1]);
+                if (liftFired) return;
+                triggerLong(e.getX(), e.getY());
             }
 
             @Override
             public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (liftFired) return true;
                 if (layer != null && layer.onBackgroundTap()) return true;
                 if (tap != null) tap.onTap();
                 return true;
@@ -118,6 +117,24 @@ public class PhotoView extends AppCompatImageView {
                 return true;
             }
         });
+    }
+
+    private static final int LIFT_DELAY_MS = 280;
+    private boolean liftFired;
+    private final Runnable fastLift = new Runnable() {
+        @Override
+        public void run() {
+            if (!fingerDown || liftFired || dragOut != null) return;
+            liftFired = triggerLong(lastX, lastY);
+        }
+    };
+
+    private boolean triggerLong(float x, float y) {
+        if (longListener == null || layerActive || scaleDetector.isInProgress()) return false;
+        if (layer != null && layer.isOverText(x, y)) return false;
+        float[] f = toFraction(x, y);
+        longListener.onLong(f == null ? -1f : f[0], f == null ? -1f : f[1]);
+        return true;
     }
 
     /** Long press on the picture (lifting the subject as a sticker). */
@@ -302,9 +319,17 @@ public class PhotoView extends AppCompatImageView {
         if (act == MotionEvent.ACTION_DOWN) {
             fingerDown = true;
             dragOut = null;
+            liftFired = false;
+            downX = ev.getX();
+            downY = ev.getY();
         }
         lastX = ev.getX();
         lastY = ev.getY();
+        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN
+                || (act == MotionEvent.ACTION_MOVE && !liftFired
+                && Math.hypot(lastX - downX, lastY - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop())) {
+            removeCallbacks(fastLift);
+        }
         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
             fingerDown = false;
             dragOut = null;
@@ -331,6 +356,7 @@ public class PhotoView extends AppCompatImageView {
             }
         }
         if (act == MotionEvent.ACTION_DOWN) {
+            postDelayed(fastLift, LIFT_DELAY_MS);
             if (zoomAnim != null) zoomAnim.cancel();
             if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(isZoomed());
         } else if (act == MotionEvent.ACTION_POINTER_DOWN && getParent() != null) {

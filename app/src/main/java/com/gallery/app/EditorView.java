@@ -153,10 +153,16 @@ final class EditorView extends View {
     }
 
     private void cropToState() {
-        st.cl = (crop.left - dst.left) / dst.width();
-        st.ct = (crop.top - dst.top) / dst.height();
-        st.cr = (crop.right - dst.left) / dst.width();
-        st.cb = (crop.bottom - dst.top) / dst.height();
+        if (dst.width() <= 0f || dst.height() <= 0f) return;
+        float l = Math.max(0f, Math.min(1f, (crop.left - dst.left) / dst.width()));
+        float t = Math.max(0f, Math.min(1f, (crop.top - dst.top) / dst.height()));
+        float r = Math.max(0f, Math.min(1f, (crop.right - dst.left) / dst.width()));
+        float b = Math.max(0f, Math.min(1f, (crop.bottom - dst.top) / dst.height()));
+        if (r <= l || b <= t) return;
+        st.cl = l;
+        st.ct = t;
+        st.cr = r;
+        st.cb = b;
     }
 
     @Override

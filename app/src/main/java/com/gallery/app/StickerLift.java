@@ -28,7 +28,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.animation.OvershootInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -339,7 +339,6 @@ final class StickerLift {
         private final View dim;
         private final LinearLayout menu;
         private boolean gone;
-        private ValueAnimator pulse;
         private StickerEditor editor;
 
         private volatile Uri dragUri;
@@ -381,37 +380,32 @@ final class StickerLift {
             });
 
             menu = new LinearLayout(a);
-            menu.setOrientation(LinearLayout.HORIZONTAL);
-            menu.setGravity(Gravity.CENTER_VERTICAL);
+            menu.setOrientation(LinearLayout.VERTICAL);
             GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(Ui.dp(a, 26));
-            g.setColor(0xF21C1C1E);
-            g.setStroke(Math.max(1, Ui.dp(a, 1) / 2), 0x33FFFFFF);
+            g.setCornerRadius(Ui.dp(a, 22));
+            g.setColor(0xE62A2A2D);
+            g.setStroke(Math.max(1, Ui.dp(a, 1) / 2), 0x26FFFFFF);
             menu.setBackground(g);
-            menu.setPadding(Ui.dp(a, 6), 0, Ui.dp(a, 6), 0);
-            menu.addView(item(R.string.sticker_copy, () -> export(0)));
-            menu.addView(item(R.string.sticker_share, () -> export(1)));
-            menu.addView(item(R.string.sticker_save, () -> export(2)));
-            menu.addView(item(R.string.sticker_edit, this::edit));
-            LayoutParams mp = new LayoutParams(-2, Ui.dp(a, 52), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            mp.bottomMargin = Ui.dp(a, 96);
+            menu.setClipToOutline(true);
+            menu.setElevation(Ui.dp(a, 8));
+            menu.addView(item(R.string.sticker_copy, R.drawable.ic_copy, () -> export(0), false));
+            menu.addView(item(R.string.sticker_share, R.drawable.ic_share, () -> export(1), true));
+            menu.addView(item(R.string.sticker_save, R.drawable.ic_download, () -> export(2), true));
+            menu.addView(item(R.string.sticker_edit, R.drawable.ic_edit, this::edit, true));
+            LayoutParams mp = new LayoutParams(Ui.dp(a, 232), -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            mp.bottomMargin = Ui.dp(a, 56);
             menu.setAlpha(0f);
-            menu.setTranslationY(Ui.dp(a, 24));
+            menu.setTranslationY(Ui.dp(a, 10));
             addView(menu, mp);
 
-            dim.animate().alpha(1f).setDuration(200).start();
-            menu.animate().alpha(1f).translationY(0f).setStartDelay(160).setDuration(240).start();
+            dim.animate().alpha(1f).setDuration(120).start();
+            menu.animate().alpha(1f).translationY(0f).setDuration(150)
+                    .setInterpolator(new DecelerateInterpolator(1.5f)).start();
             ValueAnimator pop = ValueAnimator.ofFloat(0f, 1f);
-            pop.setDuration(460);
-            pop.setInterpolator(new OvershootInterpolator(2.2f));
+            pop.setDuration(180);
+            pop.setInterpolator(new DecelerateInterpolator(1.5f));
             pop.addUpdateListener(x -> cutView.setPop((float) x.getAnimatedValue()));
             pop.start();
-            pulse = ValueAnimator.ofFloat(0.55f, 1f);
-            pulse.setDuration(900);
-            pulse.setRepeatMode(ValueAnimator.REVERSE);
-            pulse.setRepeatCount(ValueAnimator.INFINITE);
-            pulse.addUpdateListener(x -> cutView.setGlow((float) x.getAnimatedValue()));
-            pulse.start();
             prepareExport();
             if (!Store.flag(a, "sticker_hint")) {
                 Store.setFlag(a, "sticker_hint", true);
@@ -419,18 +413,32 @@ final class StickerLift {
             }
         }
 
-        private TextView item(int label, Runnable r) {
+        private View item(int label, int icon, Runnable r, boolean divider) {
+            LinearLayout row = new LinearLayout(act);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(act, 18), 0, Ui.dp(act, 18), 0);
             TextView t = new TextView(act);
             t.setText(label);
             t.setTextColor(Color.WHITE);
-            t.setTextSize(15);
+            t.setTextSize(17);
             t.setSingleLine(true);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(Ui.dp(act, 14), 0, Ui.dp(act, 14), 0);
-            Ui.press(act, t);
-            t.setOnClickListener(v -> r.run());
-            t.setLayoutParams(new LinearLayout.LayoutParams(-2, -1));
-            return t;
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            android.widget.ImageView iv = new android.widget.ImageView(act);
+            iv.setImageResource(icon);
+            iv.setColorFilter(Color.WHITE);
+            row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(act, 22), Ui.dp(act, 22)));
+            Ui.press(act, row);
+            row.setOnClickListener(v -> r.run());
+            LinearLayout box = new LinearLayout(act);
+            box.setOrientation(LinearLayout.VERTICAL);
+            if (divider) {
+                View d = new View(act);
+                d.setBackgroundColor(0x24FFFFFF);
+                box.addView(d, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(act, 1) / 2)));
+            }
+            box.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(act, 50)));
+            return box;
         }
 
         /** Builds the PNG that copy / share / drag hand out, off the main thread, so a drag can start the moment it is needed. */
@@ -472,8 +480,8 @@ final class StickerLift {
             if (!ok) return false;
             dragging = true;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            cutView.animate().alpha(0.25f).setDuration(140).start();
-            menu.animate().alpha(0f).setStartDelay(0).setDuration(140).start();
+            cutView.animate().alpha(0.25f).setDuration(100).start();
+            menu.animate().alpha(0f).setDuration(100).start();
             return true;
         }
 
@@ -484,14 +492,14 @@ final class StickerLift {
                 dismiss();
                 return;
             }
-            cutView.animate().alpha(1f).setDuration(160).start();
-            menu.animate().alpha(1f).setStartDelay(0).setDuration(160).start();
+            cutView.animate().alpha(1f).setDuration(110).start();
+            menu.animate().alpha(1f).setDuration(110).start();
         }
 
         private void edit() {
             if (editor != null || gone || !(getParent() instanceof ViewGroup)) return;
-            cutView.animate().alpha(0f).setDuration(120).start();
-            menu.animate().alpha(0f).setStartDelay(0).setDuration(120).start();
+            cutView.animate().alpha(0f).setDuration(90).start();
+            menu.animate().alpha(0f).setDuration(90).start();
             editor = StickerEditor.show(act, (ViewGroup) getParent(), res, false, changed -> {
                 editor = null;
                 if (gone) return;
@@ -499,8 +507,8 @@ final class StickerLift {
                     cutView.setCut(res.full);
                     prepareExport();
                 }
-                cutView.animate().alpha(1f).setDuration(180).start();
-                menu.animate().alpha(1f).setStartDelay(0).setDuration(180).start();
+                cutView.animate().alpha(1f).setDuration(120).start();
+                menu.animate().alpha(1f).setDuration(120).start();
             });
         }
 
@@ -597,9 +605,8 @@ final class StickerLift {
             gone = true;
             removeCallbacks(holdDrag);
             exportGen++;
-            if (pulse != null) pulse.cancel();
             if (editor != null) editor.cancel();
-            animate().alpha(0f).setDuration(160).withEndAction(() -> {
+            animate().alpha(0f).setDuration(110).withEndAction(() -> {
                 if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
                 if (onClose != null) onClose.run();
             }).start();
@@ -635,7 +642,7 @@ final class StickerLift {
         private final RectF dest;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float pop, glowA = 0.55f;
+        private float pop, glowA = 0.7f;
 
         CutView(Context c, Bitmap cut, RectF dest) {
             super(c);
@@ -683,7 +690,7 @@ final class StickerLift {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float s = 1f + 0.045f * pop;
+            float s = 1f + 0.03f * pop;
             canvas.save();
             canvas.scale(s, s, dest.centerX(), dest.centerY());
             canvas.translate(dest.left, dest.top);

@@ -1151,7 +1151,8 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
                     saving = false;
                     saveBtn.setAlpha(1f);
                     spinner.setVisibility(View.GONE);
-                    Toast.makeText(this, R.string.error, Toast.LENGTH_LONG).show();
+                    String why = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
+                    Toast.makeText(this, getString(R.string.error) + " (" + why + ")", Toast.LENGTH_LONG).show();
                 });
             }
         }).start();
