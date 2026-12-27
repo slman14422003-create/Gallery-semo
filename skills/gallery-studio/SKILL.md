@@ -210,3 +210,12 @@ Fix: CI compile error in MediaGrid (v1.0.68)
 
 - Error: "variable rv might not have been initialized" at MediaGrid.java:102. Cause: the armLift Runnable was a field-initializer lambda that used the blank final field rv. Fixed by making it a method reference to onArmLift().
 - Rule for next edits: never touch blank final fields (rv and similar) from lambdas in field initializers; use a method.
+
+---
+
+Task: external-open date circle, remove manual sticker editor, swipe lag
+
+- Empty circle at the top when a photo is opened from another app: OpenActivity builds a Media with no date, so the date pill had empty text and collapsed into a bare circle. Now OpenActivity.guessDate fills m.taken (provider datetaken / last_modified / date_modified / date_added, then EXIF DateTimeOriginal, then file lastModified) and ViewerActivity hides the pill (datePill) when no date is known.
+- The "edit" screen (Cancel / Undo / Reset / Done, Remove area, Brush, Eraser, Crop box) was StickerEditor, opened automatically when a long press found no subject, and also from the lift menu Edit item. It saved nothing to the photo. Removed both entry points: no subject -> toast sticker_none and nothing else (like iOS); lift menu is now Copy / Share / Save as sticker, plus drag out of the app. StickerEditor.java and its string are left in place unused (the activity field stays null).
+- Swipe lag between photos: ViewerActivity.onPageSelected no longer starts strip resize/smooth scroll and the live-photo timer mid-swipe; they run in flushStrip() when the pager is idle (or immediately if it already is). PhotoView only cancels the 280ms lift timer once (liftPending).
+- Not compiled here (no Android SDK): build on CI.

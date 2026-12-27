@@ -120,10 +120,11 @@ public class PhotoView extends AppCompatImageView {
     }
 
     private static final int LIFT_DELAY_MS = 280;
-    private boolean liftFired;
+    private boolean liftFired, liftPending;
     private final Runnable fastLift = new Runnable() {
         @Override
         public void run() {
+            liftPending = false;
             if (!fingerDown || liftFired || dragOut != null) return;
             liftFired = triggerLong(lastX, lastY);
         }
@@ -328,7 +329,10 @@ public class PhotoView extends AppCompatImageView {
         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL || act == MotionEvent.ACTION_POINTER_DOWN
                 || (act == MotionEvent.ACTION_MOVE && !liftFired
                 && Math.hypot(lastX - downX, lastY - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop())) {
-            removeCallbacks(fastLift);
+            if (liftPending) {
+                liftPending = false;
+                removeCallbacks(fastLift);
+            }
         }
         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
             fingerDown = false;
@@ -356,6 +360,7 @@ public class PhotoView extends AppCompatImageView {
             }
         }
         if (act == MotionEvent.ACTION_DOWN) {
+            liftPending = true;
             postDelayed(fastLift, LIFT_DELAY_MS);
             if (zoomAnim != null) zoomAnim.cancel();
             if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(isZoomed());

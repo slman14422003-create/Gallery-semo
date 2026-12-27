@@ -46,6 +46,7 @@ public class OpenActivity extends BaseActivity {
             m.video = video;
             m.mime = type == null ? "" : type;
             m.name = displayName(uri);
+            m.taken = guessDate(uri);
             list = Collections.singletonList(m);
         }
         Library.setSession(list, index);
@@ -73,6 +74,37 @@ public class OpenActivity extends BaseActivity {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** Best guess of when an outside file was taken: media store, document provider, EXIF, then the file itself; 0 when nothing is known. */
+    private long guessDate(Uri u) {
+        String[][] tries = {{"datetaken", "ms"}, {"last_modified", "ms"}, {"date_modified", "s"}, {"date_added", "s"}};
+        for (String[] t : tries) {
+            try (Cursor c = getContentResolver().query(u, new String[]{t[0]}, null, null, null)) {
+                if (c != null && c.moveToFirst() && !c.isNull(0)) {
+                    long v = c.getLong(0);
+                    if (v > 0) return "s".equals(t[1]) ? v * 1000L : v;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+            if (in != null) {
+                android.media.ExifInterface ex = new android.media.ExifInterface(in);
+                String d = ex.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL);
+                if (d == null) d = ex.getAttribute(android.media.ExifInterface.TAG_DATETIME);
+                if (d != null) {
+                    java.util.Date parsed = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US).parse(d);
+                    if (parsed != null && parsed.getTime() > 0) return parsed.getTime();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if ("file".equals(u.getScheme()) && u.getPath() != null) {
+            long lm = new java.io.File(u.getPath()).lastModified();
+            if (lm > 0) return lm;
+        }
+        return 0L;
     }
 
     private String displayName(Uri u) {

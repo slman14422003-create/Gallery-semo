@@ -79,6 +79,7 @@ public class ViewerActivity extends BaseActivity {
     private boolean heroFull;
     private View menuGlass;
     private GlassSource blurTarget;
+    private View datePill;
     private TextView titleTv, subTv;
     private ImageButton favBtn, liveBtn, moreBtn;
     private PopupWindow popup;
@@ -278,9 +279,13 @@ public class ViewerActivity extends BaseActivity {
                 if (position != current) dropLayer();
                 current = position;
                 updateChrome();
-                scheduleAuto();
-                setStripSelected(position);
-                if (!stripUser) centerStrip(position, true);
+                pendingStrip = position;
+                if (pager.getScrollState() == ViewPager2.SCROLL_STATE_IDLE) flushStrip();
+            }
+
+            @Override
+            public void onPageScrollStateChanged(int state) {
+                if (state == ViewPager2.SCROLL_STATE_IDLE) flushStrip();
             }
         });
         pager.setCurrentItem(current, false);
@@ -346,6 +351,7 @@ public class ViewerActivity extends BaseActivity {
         titles.addView(titleTv);
         titles.addView(subTv);
         View pillG = flat(titles, new FrameLayout.LayoutParams(-2, -1));
+        datePill = pillG;
         topBar.addView(pillG, new FrameLayout.LayoutParams(-2, Ui.dp(this, 46), Gravity.CENTER));
 
         // right: one "..." circle (Edit, Live Text, Slideshow live inside it)
@@ -768,12 +774,7 @@ public class ViewerActivity extends BaseActivity {
                     return;
                 }
                 if (!rr.auto) {
-                    stickerEditor = StickerEditor.show(this, rootView, rr, true, changed -> {
-                        stickerEditor = null;
-                        if (changed && !isFinishing() && !isDestroyed() && stickerLayer == null) {
-                            stickerLayer = StickerLift.show(this, rootView, rr, dest, () -> stickerLayer = null);
-                        }
-                    });
+                    Toast.makeText(this, R.string.sticker_none, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 stickerLayer = StickerLift.show(this, rootView, rr, dest, () -> stickerLayer = null);
@@ -950,6 +951,7 @@ public class ViewerActivity extends BaseActivity {
         long t = m.date();
         titleTv.setText(Fmt.dateShort(t));
         subTv.setText(Fmt.time(t));
+        if (datePill != null) datePill.setVisibility(t > 0 ? View.VISIBLE : View.GONE);
         boolean fav = Library.isFav(this, m);
         liveBtn.setVisibility(!liveAvailable() ? View.GONE : (chrome ? View.VISIBLE : View.INVISIBLE));
         favBtn.setImageResource(fav ? R.drawable.ic_heart_fill : R.drawable.ic_heart);
@@ -1000,6 +1002,18 @@ public class ViewerActivity extends BaseActivity {
             v.setLayoutParams(lp);
         });
         a.start();
+    }
+
+    private int pendingStrip = -1;
+
+    /** The thumbnail strip and the live-photo timer wait until the pager stops moving, so a swipe never competes with them. */
+    private void flushStrip() {
+        if (pendingStrip < 0) return;
+        int p = pendingStrip;
+        pendingStrip = -1;
+        scheduleAuto();
+        setStripSelected(p);
+        if (!stripUser) centerStrip(p, true);
     }
 
     private void centerStrip(int pos, boolean smooth) {

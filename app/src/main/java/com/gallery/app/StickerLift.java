@@ -391,7 +391,6 @@ final class StickerLift {
             menu.addView(item(R.string.sticker_copy, R.drawable.ic_copy, () -> export(0), false));
             menu.addView(item(R.string.sticker_share, R.drawable.ic_share, () -> export(1), true));
             menu.addView(item(R.string.sticker_save, R.drawable.ic_download, () -> export(2), true));
-            menu.addView(item(R.string.sticker_edit, R.drawable.ic_edit, this::edit, true));
             LayoutParams mp = new LayoutParams(Ui.dp(a, 232), -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             mp.bottomMargin = Ui.dp(a, 56);
             menu.setAlpha(0f);
