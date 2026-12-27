@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- The updater APK folder and the sticker folder only -->
+    <cache-path name="updates" path="apk/" />
+    <!-- stickers lifted from photos, shared / copied through content URIs -->
+    <cache-path name="stickers" path="stickers/" />
+</paths>

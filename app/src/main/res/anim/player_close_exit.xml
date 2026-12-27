@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- leaving the player with the system back gesture: shrinks away and fades, like closing a video in iOS Photos -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shareInterpolator="false"
+    android:zAdjustment="top">
+    <scale
+        android:duration="260"
+        android:fromXScale="1"
+        android:fromYScale="1"
+        android:interpolator="@interpolator/ios_out"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:toXScale="0.88"
+        android:toYScale="0.88" />
+    <alpha
+        android:duration="230"
+        android:fromAlpha="1"
+        android:interpolator="@interpolator/ios_in"
+        android:toAlpha="0" />
+</set>
