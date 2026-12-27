@@ -137,8 +137,26 @@ final class StickerLift {
                 return r;
             }
         }
+        if (tx >= 0f && ty >= 0f && !nearSubject(r.mask, tx, ty)) {
+            r.auto = false;
+            return r;
+        }
         r.auto = true;
         return r;
+    }
+
+    /** True when the touch landed on the subject or very close to its edge, so pressing on empty background lifts nothing. */
+    private static boolean nearSubject(Bitmap mask, float tx, float ty) {
+        int w = mask.getWidth(), h = mask.getHeight();
+        int cx = Math.round(tx * w), cy = Math.round(ty * h);
+        int rad = Math.max(8, Math.round(Math.max(w, h) * 0.04f));
+        int x0 = Math.max(0, cx - rad), y0 = Math.max(0, cy - rad);
+        int x1 = Math.min(w, cx + rad + 1), y1 = Math.min(h, cy + rad + 1);
+        if (x1 <= x0 || y1 <= y0) return false;
+        int[] px = new int[(x1 - x0) * (y1 - y0)];
+        mask.getPixels(px, 0, x1 - x0, x0, y0, x1 - x0, y1 - y0);
+        for (int p : px) if (Color.alpha(p) > 128) return true;
+        return false;
     }
 
     private static boolean tryDownload(Context c) {
@@ -401,10 +419,16 @@ final class StickerLift {
             menu.animate().alpha(1f).translationY(0f).setDuration(150)
                     .setInterpolator(new DecelerateInterpolator(1.5f)).start();
             ValueAnimator pop = ValueAnimator.ofFloat(0f, 1f);
-            pop.setDuration(180);
-            pop.setInterpolator(new DecelerateInterpolator(1.5f));
+            pop.setDuration(320);
+            pop.setInterpolator(new android.view.animation.OvershootInterpolator(1.8f));
             pop.addUpdateListener(x -> cutView.setPop((float) x.getAnimatedValue()));
             pop.start();
+            ValueAnimator sweep = ValueAnimator.ofFloat(0f, 1f);
+            sweep.setStartDelay(60);
+            sweep.setDuration(620);
+            sweep.setInterpolator(new DecelerateInterpolator(1.2f));
+            sweep.addUpdateListener(x -> cutView.setSweep((float) x.getAnimatedValue()));
+            sweep.start();
             prepareExport();
             if (!Store.flag(a, "sticker_hint")) {
                 Store.setFlag(a, "sticker_hint", true);
@@ -641,7 +665,11 @@ final class StickerLift {
         private final RectF dest;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float pop, glowA = 0.7f;
+        private float pop, glowA = 0.85f, sweep = 1f;
+        private final Paint sweepPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Matrix sweepMatrix = new android.graphics.Matrix();
+        private android.graphics.LinearGradient sweepShader;
+        private float sweepBand;
 
         CutView(Context c, Bitmap cut, RectF dest) {
             super(c);
@@ -682,6 +710,11 @@ final class StickerLift {
             invalidate();
         }
 
+        void setSweep(float v) {
+            sweep = v;
+            invalidate();
+        }
+
         void setGlow(float a) {
             glowA = a;
             invalidate();
@@ -689,14 +722,31 @@ final class StickerLift {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float s = 1f + 0.03f * pop;
+            float s = 1f + 0.045f * pop;
             canvas.save();
             canvas.scale(s, s, dest.centerX(), dest.centerY());
             canvas.translate(dest.left, dest.top);
             canvas.scale(dest.width() / cut.getWidth(), dest.height() / cut.getHeight());
-            glowPaint.setAlpha((int) (255 * glowA * Math.min(1f, pop)));
+            glowPaint.setAlpha((int) (255 * glowA * Math.max(0f, Math.min(1f, pop))));
             canvas.drawBitmap(glow, glowX, glowY, glowPaint);
-            canvas.drawBitmap(cut, 0, 0, paint);
+            float cw = cut.getWidth(), ch = cut.getHeight();
+            if (sweep > 0f && sweep < 1f) {
+                if (sweepShader == null || sweepBand != cw * 0.3f) {
+                    sweepBand = cw * 0.3f;
+                    sweepShader = new android.graphics.LinearGradient(-sweepBand, 0, sweepBand, ch * 0.25f,
+                            new int[]{0x00FFFFFF, 0x99FFFFFF, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP);
+                    sweepPaint.setShader(sweepShader);
+                    sweepPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+                }
+                int sc = canvas.saveLayer(0, 0, cw, ch, null);
+                canvas.drawBitmap(cut, 0, 0, paint);
+                sweepMatrix.setTranslate(-sweepBand + (cw + sweepBand * 2f) * sweep, 0f);
+                sweepShader.setLocalMatrix(sweepMatrix);
+                canvas.drawRect(0, 0, cw, ch, sweepPaint);
+                canvas.restoreToCount(sc);
+            } else {
+                canvas.drawBitmap(cut, 0, 0, paint);
+            }
             canvas.restore();
         }
     }

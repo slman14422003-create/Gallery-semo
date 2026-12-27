@@ -219,3 +219,20 @@ Task: external-open date circle, remove manual sticker editor, swipe lag
 - The "edit" screen (Cancel / Undo / Reset / Done, Remove area, Brush, Eraser, Crop box) was StickerEditor, opened automatically when a long press found no subject, and also from the lift menu Edit item. It saved nothing to the photo. Removed both entry points: no subject -> toast sticker_none and nothing else (like iOS); lift menu is now Copy / Share / Save as sticker, plus drag out of the app. StickerEditor.java and its string are left in place unused (the activity field stays null).
 - Swipe lag between photos: ViewerActivity.onPageSelected no longer starts strip resize/smooth scroll and the live-photo timer mid-swipe; they run in flushStrip() when the pager is idle (or immediately if it already is). PhotoView only cancels the 280ms lift timer once (liftPending).
 - Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: long press lifts only when a subject is under the finger, otherwise nothing happens
+
+- StickerLift.cut: after the mask is built, a touch farther than ~4% of the long side from any mask pixel (nearSubject) counts as no subject (auto=false), so pressing empty background does nothing. Touch -1,-1 (unknown) still lifts the main subject.
+- ViewerActivity.liftSticker: no subject or a failed cut is silent (no toast, no editor, no dialog). The lift menu stays Copy / Share / Save as sticker and the held finger drags the subject out of the app.
+- Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: instant subject detection and iPhone-style lift animation
+
+- Why detection felt absent: the model pre-run (StickerLift.prepare) was only called from autoLive, i.e. only when auto Live Text was on, 450ms after the page settled, and skipped when a text layer already existed. A long press therefore waited for the whole model run. Now ViewerActivity.scheduleAuto always posts warmRun (200ms after a page settles, also at open) which calls StickerLift.prepare for the current photo regardless of OCR.
+- Lift animation (CutView): spring pop with overshoot (320ms, 4.5% scale), stronger white glow (0.85) and a one-shot diagonal light sweep across the subject (620ms, SRC_ATOP inside a layer, shader moved with a local matrix, no per-frame allocation). No repeating animation.
+- Still to try if it feels slow: cache the refined cut per photo and touch cell, and pre-run the model for the next photo as well (prepare keeps only the latest wanted key).
+- Not compiled here (no Android SDK): build on CI.

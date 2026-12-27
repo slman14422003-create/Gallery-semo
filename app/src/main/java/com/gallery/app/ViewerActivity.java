@@ -769,14 +769,8 @@ public class ViewerActivity extends BaseActivity {
                 liftBusy = false;
                 if (busy != null) busy.setVisibility(View.GONE);
                 if (isFinishing() || isDestroyed()) return;
-                if (rr == null) {
-                    Toast.makeText(this, R.string.sticker_none, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (!rr.auto) {
-                    Toast.makeText(this, R.string.sticker_none, Toast.LENGTH_SHORT).show();
-                    return;
-                }
+                if (rr == null) return;
+                if (!rr.auto) return;
                 stickerLayer = StickerLift.show(this, rootView, rr, dest, () -> stickerLayer = null);
                 if (p.isFingerDown()) p.armDragOut(() -> stickerLayer != null && stickerLayer.startDrag());
             });
@@ -1126,7 +1120,15 @@ public class ViewerActivity extends BaseActivity {
     }
 
     /** Waits for the photo to be on screen, then reads its text in the background so it is selectable without pressing anything. */
+    private final Runnable warmRun = () -> {
+        if (isFinishing() || isDestroyed() || list.isEmpty()) return;
+        Media wm = cur();
+        if (!wm.video) StickerLift.prepare(this, wm);
+    };
+
     private void scheduleAuto() {
+        ui.removeCallbacks(warmRun);
+        if (!list.isEmpty() && !cur().video) ui.postDelayed(warmRun, 200);
         ui.removeCallbacks(autoRun);
         autoTries = 0;
         if (!autoOn || list.isEmpty() || opening || closing || live || cur().video) return;
