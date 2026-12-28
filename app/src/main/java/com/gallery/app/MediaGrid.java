@@ -105,6 +105,7 @@ public class MediaGrid extends LinearLayout {
         }
     }
     private final int touchSlop;
+    private String footerText = "";
     private int navInsetPx;
     private LinearLayout selBar;
     private ImageButton selShare, selDel;
@@ -160,18 +161,18 @@ public class MediaGrid extends LinearLayout {
         headerIcon = header.findViewById(R.id.headerIcon);
         touchSlop = ViewConfiguration.get(a).getScaledTouchSlop();
         pill = new TextView(a);
-        pill.setTextSize(16f);
-        pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        pill.setTextColor(Ui.color(a, R.color.accent));
+        pill.setTextSize(17f);
+        pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        pill.setTextColor(Ui.color(a, R.color.text_primary));
         pill.setGravity(Gravity.CENTER);
         pill.setSingleLine(true);
         pill.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
         GradientDrawable pg = new GradientDrawable();
-        pg.setCornerRadius(Ui.dp(a, 20));
+        pg.setCornerRadius(Ui.dp(a, 22));
         pg.setColor(Ui.color(a, R.color.field));
         pill.setBackground(pg);
         Ui.press(a, pill);
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, Ui.dp(a, 40));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, Ui.dp(a, 44));
         pp.setMarginStart(Ui.dp(a, 8));
         ((LinearLayout) header).addView(pill, ((LinearLayout) header).indexOfChild(btnA2) + 1, pp);
         btnA1.setVisibility(GONE);
@@ -275,6 +276,24 @@ public class MediaGrid extends LinearLayout {
         rv.setDrawingCacheEnabled(false);
         rv.setClipToPadding(false);
         rv.setPadding(Ui.dp(a, 1), 0, Ui.dp(a, 1), Ui.dp(a, 96));   // bottom room so the last row clears the floating tab bar
+        rv.addItemDecoration(new RecyclerView.ItemDecoration() {
+            private final Paint footPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void onDraw(Canvas c, RecyclerView parent, RecyclerView.State state) {
+                if (footerText.isEmpty() || parent.getAdapter() == null) return;
+                int n = parent.getAdapter().getItemCount();
+                for (int i = 0; i < parent.getChildCount(); i++) {
+                    View ch = parent.getChildAt(i);
+                    if (parent.getChildAdapterPosition(ch) != n - 1) continue;
+                    footPaint.setColor(Ui.color(act, R.color.text_secondary));
+                    footPaint.setTextSize(Ui.dp(act, 16));
+                    footPaint.setTextAlign(Paint.Align.CENTER);
+                    c.drawText(footerText, parent.getWidth() / 2f, ch.getBottom() + ch.getTranslationY() + Ui.dp(act, 36), footPaint);
+                    return;
+                }
+            }
+        });
         rv.setOverScrollMode(OVER_SCROLL_NEVER);
         rv.getRecycledViewPool().setMaxRecycledViews(1, 60);
         RecyclerView.ItemAnimator ia = rv.getItemAnimator();
@@ -595,10 +614,47 @@ public class MediaGrid extends LinearLayout {
     }
 
     private void setCols(int n) {
+        if (n == cols) return;
+        final java.util.Map<Integer, float[]> before = new java.util.HashMap<>();
+        for (int i = 0; i < rv.getChildCount(); i++) {
+            View c = rv.getChildAt(i);
+            int pos = rv.getChildAdapterPosition(c);
+            if (pos < 0) continue;
+            c.animate().cancel();
+            before.put(pos, new float[]{c.getLeft() + c.getTranslationX(), c.getTop() + c.getTranslationY(),
+                    c.getWidth() * c.getScaleX(), c.getHeight() * c.getScaleY()});
+        }
         cols = n;
         Store.setIntPref(act, "cols", n);
         glm.setSpanCount(n);
         ad.notifyDataSetChanged();
+        rv.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                rv.getViewTreeObserver().removeOnPreDrawListener(this);
+                android.view.animation.Interpolator ease = new DecelerateInterpolator(1.8f);
+                for (int i = 0; i < rv.getChildCount(); i++) {
+                    View c = rv.getChildAt(i);
+                    int pos = rv.getChildAdapterPosition(c);
+                    if (pos < 0 || c.getWidth() <= 0 || c.getHeight() <= 0) continue;
+                    float[] o = before.get(pos);
+                    c.animate().cancel();
+                    if (o != null) {
+                        c.setPivotX(0f);
+                        c.setPivotY(0f);
+                        c.setScaleX(o[2] / c.getWidth());
+                        c.setScaleY(o[3] / c.getHeight());
+                        c.setTranslationX(o[0] - c.getLeft());
+                        c.setTranslationY(o[1] - c.getTop());
+                        c.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setDuration(280).setInterpolator(ease).start();
+                    } else {
+                        c.setAlpha(0f);
+                        c.animate().alpha(1f).setStartDelay(60).setDuration(200).start();
+                    }
+                }
+                return true;
+            }
+        });
     }
 
     /** {@code f}/{@code q} are a snapshot taken before the (possibly background) rebuild pass started,
@@ -775,6 +831,8 @@ public class MediaGrid extends LinearLayout {
         if (scroller != null) scroller.setPinned(selecting);   // selection actions stay visible
         if (selecting) {
             title.setText(R.string.select_items);
+            title.setVisibility(VISIBLE);
+            footerText = "";
             subtitle.setVisibility(GONE);
             btnBack.setVisibility(GONE);
             headerIcon.setVisibility(GONE);
@@ -790,7 +848,9 @@ public class MediaGrid extends LinearLayout {
             updateSelBar();
             return;
         }
-        subtitle.setVisibility(VISIBLE);
+        boolean lib = mode == PHOTOS && baseTitle.isEmpty();
+        title.setVisibility(lib ? GONE : VISIBLE);
+        subtitle.setVisibility(lib ? GONE : VISIBLE);
         btnBack.setImageResource(R.drawable.ic_back);
         btnBack.setVisibility(onBack != null ? VISIBLE : GONE);
         headerIcon.setVisibility(GONE);
@@ -801,6 +861,8 @@ public class MediaGrid extends LinearLayout {
             else photos++;
         }
         subtitle.setText(act.getString(R.string.counts, photos, videos));
+        footerText = lib ? act.getString(R.string.counts, photos, videos) : "";
+        rv.invalidate();
         btnA1.setVisibility(GONE);
         btnA2.setImageResource(R.drawable.ic_more);
         btnA2.setContentDescription(act.getString(R.string.view_options));
@@ -1061,7 +1123,10 @@ public class MediaGrid extends LinearLayout {
             int[] fn = {R.string.f_all, R.string.f_photos, R.string.f_videos, R.string.f_favorites};
             for (int i = 0; i < fn.length; i++) {
                 final int f = i;
-                rows.add(PullDown.choice(act.getString(fn[i]), filter == i, () -> setFilter(f)));
+                PullDown.Row fr = PullDown.choice(act.getString(fn[i]), filter == i, () -> setFilter(f));
+                int[] fi = {0, R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_heart};
+                fr.icon = fi[i];
+                rows.add(fr);
             }
             rows.add(PullDown.separator());
         }
@@ -1228,6 +1293,12 @@ public class MediaGrid extends LinearLayout {
 
         @Override
         public void onViewRecycled(RecyclerView.ViewHolder h) {
+            h.itemView.animate().cancel();
+            h.itemView.setAlpha(1f);
+            h.itemView.setScaleX(1f);
+            h.itemView.setScaleY(1f);
+            h.itemView.setTranslationX(0f);
+            h.itemView.setTranslationY(0f);
             if (h.itemView instanceof Tile) Thumbs.clear(((Tile) h.itemView).thumb);
         }
     }

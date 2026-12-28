@@ -471,4 +471,5 @@
     <string name="ocr_add_contact">Add to Contacts</string>
     <string name="ocr_add_event">Add to Calendar</string>
     <string name="ocr_lookup">Look Up</string>
+    <string name="i_unrated">Unrated</string>
 </resources>

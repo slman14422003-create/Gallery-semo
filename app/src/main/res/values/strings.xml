@@ -476,4 +476,5 @@
     <string name="ocr_add_contact">إضافة إلى جهات الاتصال</string>
     <string name="ocr_add_event">إضافة إلى التقويم</string>
     <string name="ocr_lookup">بحث سريع</string>
+    <string name="i_unrated">بدون تقييم</string>
 </resources>

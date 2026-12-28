@@ -267,3 +267,14 @@ Task: iOS 27 design audit of the image editor and video player (web research)
 - Changed: image editor bottom tabs now read Adjust, Filters, Crop, Draw, Text (Photos order; tab indexes unchanged); switching tabs crossfades and slides the panel in (220ms decelerate, 10dp).
 - Not done (needs an AI model or real device comparison): Clean Up, Extend, Reframe, star ratings / keywords, slideshow as video. Ask the user for screenshots of the exact spots that still differ from the iPhone for pixel-level tuning.
 - Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: iOS 27 info panel, sparkle edit icon, library header and menu, grid zoom animation
+
+- Sources (web): iOS 27 info panel opens by tapping Info or swiping up, shows rating (Unrated button, stars 1-5), caption and Keywords (Add Keywords / Edit), swipe down closes; iOS 26 Library has a larger Select button with the filter / view options button next to it and no big title; pinch changes the grid size; filter menu sorts by Date Captured or Recently Added.
+- InfoSheet rebuilt as a bottom sheet (drag the grabber / date down or tap outside to close; spring in): date and time on top; card with rating (label Unrated or Rating + 5 stars) and keywords field; card with file name, format badge, MP, dimensions, size; camera/exposure card filled from the background EXIF read; card with album, path and Show in Files. New string i_unrated (ar, en). No Done button.
+- New vector ic_sparkle replaces the sliders icon for Edit in the viewer bottom bar and the viewer menu (editor tabs keep their own icons).
+- MediaGrid.setCols: pinch / column menu now animates the tiles from their old rectangles to the new ones (280ms decelerate, new tiles fade in); recycled tiles reset their transform and alpha.
+- Library header: no big title or subtitle on the main Library (albums and search keep theirs); the photo / video counts are drawn as a centered footer under the last tile; Select pill is 44dp with primary-colour bold text; filter rows in the view-options menu got trailing icons.
+- Not compiled here (no Android SDK): build on CI.

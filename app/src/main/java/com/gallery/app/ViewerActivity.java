@@ -450,7 +450,7 @@ public class ViewerActivity extends BaseActivity {
         mid.addView(favBtn, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
         mid.addView(toolButton(R.drawable.ic_info, R.string.info, v -> InfoSheet.show(this, cur())),
                 new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
-        mid.addView(toolButton(R.drawable.ic_sliders, R.string.edit, v -> openEditor()),
+        mid.addView(toolButton(R.drawable.ic_sparkle, R.string.edit, v -> openEditor()),
                 new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
         View midG = flat(mid, new FrameLayout.LayoutParams(-2, -1));
         toolbar.addView(midG, new LinearLayout.LayoutParams(-2, Ui.dp(this, 52)));
@@ -1107,7 +1107,7 @@ public class ViewerActivity extends BaseActivity {
             return;
         }
         List<IosMenu.Item> items = new ArrayList<>();
-        items.add(new IosMenu.Item(R.string.edit, R.drawable.ic_sliders, false, this::openEditor));
+        items.add(new IosMenu.Item(R.string.edit, R.drawable.ic_sparkle, false, this::openEditor));
         items.add(new IosMenu.Item(R.string.info, R.drawable.ic_info, false, () -> InfoSheet.show(this, cur())));
         if (!cur().video) items.add(new IosMenu.Item(R.string.live_text, R.drawable.ic_live_text, false, this::toggleLive));
         if (list.size() > 1) items.add(new IosMenu.Item(R.string.slideshow, R.drawable.ic_play, false, this::startSlideshow));
