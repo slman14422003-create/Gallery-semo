@@ -164,11 +164,12 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
         bar.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         int[] icons = {R.drawable.ic_crop, R.drawable.ic_adjust, R.drawable.ic_palette, R.drawable.ic_brush, R.drawable.ic_text};
         int[] names = {R.string.tab_crop, R.string.tab_adjust, R.string.tab_filters, R.string.tab_draw, R.string.tab_text};
-        for (int i = 0; i < 5; i++) {
-            final int idx = i;
-            LinearLayout it = Ios.toolItem(this, icons[i], getString(names[i]));
+        int[] order = {1, 2, 0, 3, 4};
+        for (int k = 0; k < 5; k++) {
+            final int idx = order[k];
+            LinearLayout it = Ios.toolItem(this, icons[idx], getString(names[idx]));
             it.setOnClickListener(v -> selectTab(idx));
-            tabViews[i] = it;
+            tabViews[idx] = it;
             bar.addView(it, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         GlassPanel barGlass = Glass.wrap(this, src, bar, -1, Glass.overlay(this), new FrameLayout.LayoutParams(-1, -2));
@@ -417,7 +418,8 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
 
     private void selectTab(int idx) {
         if (preview == null) return;
-        if (tab >= 0 && idx != tab && tabViews[idx] != null) tabViews[idx].performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        final boolean changed = tab >= 0 && idx != tab;
+        if (changed && tabViews[idx] != null) tabViews[idx].performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         tab = idx;
         for (int i = 0; i < 5; i++) Ios.setToolSelected(this, tabViews[i], i == idx);
         toolChip.setText(getString(TAB_NAMES[idx]).toUpperCase(java.util.Locale.getDefault()));
@@ -430,6 +432,12 @@ public class ImageEditorActivity extends BaseActivity implements EditorView.List
         try {
             View p = idx == 0 ? cropPanel() : idx == 1 ? adjustPanel() : idx == 2 ? filterPanel() : idx == 3 ? drawPanel() : textPanel();
             panel.addView(p);
+            if (changed) {
+                p.setAlpha(0f);
+                p.setTranslationY(Ui.dp(this, 10));
+                p.animate().alpha(1f).translationY(0f).setDuration(220)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f)).start();
+            }
             rebuild();
         } catch (Throwable t) {
             Toast.makeText(this, getString(R.string.error) + ": " + t.getClass().getSimpleName(), Toast.LENGTH_LONG).show();

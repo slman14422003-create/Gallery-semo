@@ -247,3 +247,23 @@ Task: remove object recognition and stickers, keep text recognition, hold photo 
 - Grid drag-out of selected photos (MediaGrid) is unchanged.
 - Unused strings (sticker_*, dl_seg_*) and drawable ic_copy are left in res.
 - Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: Live Text closer to iPhone (based on Apple support pages, not invented)
+
+- Sources used: Apple support "Copy and translate text from photos" and the iPhone / iPad / Vision Pro user guides for Live Text: touch and hold a word and drag the grab points; menu Copy, Select All, Look Up, Translate, Share; tap phone / email / website to act; dates add an event to Calendar; phone and email can be added to Contacts; one word in Look Up shows a dictionary, several words show web suggestions. A news site says iOS 27 extends Live Text to paused video (not confirmed by Apple's own pages).
+- Already present before: Live Text button, hold-to-select with grab points, Select All / Copy all, Translate, Search, Share, phone / link / email actions.
+- Added: OcrEntity.DATE (Entities.findDates: ISO, numeric d/m/y or m/d/y when one part > 12, "27 March 2027", "March 27, 2027", Arabic standard and Levantine month names) -> "Add to Calendar" (all-day event insert intent); "Add to Contacts" for phone and email (insert-or-edit contact intent); "Look Up" (LiveActions.lookUp: a single word searches its meaning, several words do a web search). Strings ocr_add_contact, ocr_add_event, ocr_lookup in ar and en.
+- Not done: addresses -> directions (no reliable offline address detector), Live Text on paused video in PlayerActivity (needs a frame grab, OCR and an overlay on the player surface).
+- Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: iOS 27 design audit of the image editor and video player (web research)
+
+- Sources (web): Photos in iOS 27 has no major redesign, Liquid Glass continues; the editor opens from the three-sliders icon; sections are Adjust, Filters, Crop, Clean Up, with Apple Intelligence tools (Clean Up with Fast / High Quality / Auto, Extend, Reframe); crop has an aspect-ratio button at the top right next to the three dots; iOS 27 adds save a video frame as photo, slideshows for any set, star ratings, keywords, Captured by Me. Full-screen viewer: back top left, options top right, bottom row share / favorite / info / edit / delete.
+- Already matched in the app: viewer bars, player (iOS style glass controls, scrubber, save frame), editor top bar and glass panels, springs (IosSpring, Motion).
+- Changed: image editor bottom tabs now read Adjust, Filters, Crop, Draw, Text (Photos order; tab indexes unchanged); switching tabs crossfades and slides the panel in (220ms decelerate, 10dp).
+- Not done (needs an AI model or real device comparison): Clean Up, Extend, Reframe, star ratings / keywords, slideshow as video. Ask the user for screenshots of the exact spots that still differ from the iPhone for pixel-level tuning.
+- Not compiled here (no Android SDK): build on CI.

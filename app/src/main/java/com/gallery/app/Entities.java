@@ -53,6 +53,8 @@ final class Entities {
             add(out, taken, OcrEntity.URL, m.start(), m.end(), s, st, en);
         }
 
+        findDates(out, taken, s, st, en);
+
         m = Patterns.PHONE.matcher(s);
         while (m.find()) {
             String v = m.group().trim();
@@ -66,6 +68,85 @@ final class Entities {
             add(out, taken, OcrEntity.PHONE, a, b, s, st, en);
         }
         return out;
+    }
+
+    private static final String[][] MONTHS = {
+            {"jan", "january", "يناير", "كانون الثاني"}, {"feb", "february", "فبراير", "شباط"},
+            {"mar", "march", "مارس", "آذار"}, {"apr", "april", "أبريل", "ابريل", "نيسان"},
+            {"may", "مايو", "أيار"}, {"jun", "june", "يونيو", "حزيران"},
+            {"jul", "july", "يوليو", "تموز"}, {"aug", "august", "أغسطس", "اغسطس", "آب"},
+            {"sep", "sept", "september", "سبتمبر", "أيلول"}, {"oct", "october", "أكتوبر", "اكتوبر", "تشرين الأول"},
+            {"nov", "november", "نوفمبر", "تشرين الثاني"}, {"dec", "december", "ديسمبر", "كانون الأول"}};
+    private static final Pattern NUM_DATE = Pattern.compile("(?<![\\d/.\\-])(\\d{1,2})[/.\\-](\\d{1,2})[/.\\-](\\d{4}|\\d{2})(?![\\d/.\\-])");
+    private static final Pattern ISO_DATE = Pattern.compile("(?<![\\d/.\\-])(\\d{4})[/.\\-](\\d{1,2})[/.\\-](\\d{1,2})(?![\\d/.\\-])");
+    private static final Pattern NAME_DATE = Pattern.compile("(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?\\s+([\\p{L}]+(?: [\\p{L}]+)?)\\.?,?\\s+(\\d{4})(?!\\d)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAME_DATE_US = Pattern.compile("([A-Za-z]+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})(?!\\d)");
+
+    private static int monthOf(String name) {
+        String n = name.trim().toLowerCase(java.util.Locale.ROOT);
+        for (int i = 0; i < MONTHS.length; i++) for (String k : MONTHS[i]) if (k.equals(n)) return i + 1;
+        return 0;
+    }
+
+    private static String iso(int y, int mo, int d) {
+        if (y < 1900 || y > 2200 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setLenient(false);
+        try {
+            c.set(y, mo - 1, d, 12, 0, 0);
+            c.getTimeInMillis();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        return String.format(java.util.Locale.US, "%04d-%02d-%02d", y, mo, d);
+    }
+
+    private static void findDates(List<OcrEntity> out, List<int[]> taken, String s, int[] st, int[] en) {
+        Matcher m = ISO_DATE.matcher(s);
+        while (m.find()) {
+            String v = iso(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+            if (v != null && !overlaps(taken, m.start(), m.end())) addDate(out, taken, m.start(), m.end(), v, st, en);
+        }
+        m = NUM_DATE.matcher(s);
+        while (m.find()) {
+            int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(2)), y = Integer.parseInt(m.group(3));
+            if (y < 100) y += 2000;
+            int day = a, mon = b;
+            if (a <= 12 && b > 12) {
+                day = b;
+                mon = a;
+            }
+            String v = iso(y, mon, day);
+            if (v != null && !overlaps(taken, m.start(), m.end())) addDate(out, taken, m.start(), m.end(), v, st, en);
+        }
+        m = NAME_DATE.matcher(s);
+        while (m.find()) {
+            int mon = monthOf(m.group(2));
+            if (mon == 0) continue;
+            String v = iso(Integer.parseInt(m.group(3)), mon, Integer.parseInt(m.group(1)));
+            if (v != null && !overlaps(taken, m.start(), m.end())) addDate(out, taken, m.start(), m.end(), v, st, en);
+        }
+        m = NAME_DATE_US.matcher(s);
+        while (m.find()) {
+            int mon = monthOf(m.group(1));
+            if (mon == 0) continue;
+            String v = iso(Integer.parseInt(m.group(3)), mon, Integer.parseInt(m.group(2)));
+            if (v != null && !overlaps(taken, m.start(), m.end())) addDate(out, taken, m.start(), m.end(), v, st, en);
+        }
+    }
+
+    private static void addDate(List<OcrEntity> out, List<int[]> taken, int a, int b, String iso, int[] st, int[] en) {
+        int from = -1;
+        int to = -1;
+        for (int i = 0; i < st.length; i++) {
+            if (en[i] > a && st[i] < b) {
+                if (from < 0) from = i;
+                to = i;
+            }
+        }
+        if (from < 0) return;
+        taken.add(new int[]{a, b});
+        out.add(new OcrEntity(OcrEntity.DATE, from, to, iso));
     }
 
     private static boolean overlaps(List<int[]> taken, int a, int b) {

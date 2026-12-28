@@ -1338,10 +1338,14 @@ public class ViewerActivity extends BaseActivity {
             if (e.type == OcrEntity.PHONE) {
                 menuItems.add(new Object[]{R.string.ocr_call, (Runnable) () -> LiveActions.call(this, e.value)});
                 menuItems.add(new Object[]{R.string.ocr_message, (Runnable) () -> LiveActions.sms(this, e.value)});
+                menuItems.add(new Object[]{R.string.ocr_add_contact, (Runnable) () -> LiveActions.addContact(this, e.value, null)});
             } else if (e.type == OcrEntity.URL) {
                 menuItems.add(new Object[]{R.string.ocr_open_link, (Runnable) () -> LiveActions.open(this, e.value)});
+            } else if (e.type == OcrEntity.DATE) {
+                menuItems.add(new Object[]{R.string.ocr_add_event, (Runnable) () -> LiveActions.addEvent(this, e.value)});
             } else {
                 menuItems.add(new Object[]{R.string.ocr_send_mail, (Runnable) () -> LiveActions.mail(this, e.value)});
+                menuItems.add(new Object[]{R.string.ocr_add_contact, (Runnable) () -> LiveActions.addContact(this, null, e.value)});
             }
         }
         menuItems.add(new Object[]{R.string.ocr_copy, (Runnable) () -> {
@@ -1355,6 +1359,7 @@ public class ViewerActivity extends BaseActivity {
             }});
             menuItems.add(new Object[]{R.string.ocr_select_all, (Runnable) () -> layer.selectAll()});
         }
+        menuItems.add(new Object[]{R.string.ocr_lookup, (Runnable) () -> LiveActions.lookUp(this, text)});
         menuItems.add(new Object[]{R.string.ocr_translate, (Runnable) () -> TranslateSheet.show(this, text)});
         menuItems.add(new Object[]{R.string.ocr_search, (Runnable) () -> LiveActions.search(this, text)});
         menuItems.add(new Object[]{R.string.share, (Runnable) () -> LiveActions.shareText(this, text)});

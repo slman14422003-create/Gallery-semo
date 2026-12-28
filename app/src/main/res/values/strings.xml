@@ -473,4 +473,7 @@
     <string name="i_keywords">الكلمات المفتاحية</string>
     <string name="i_keywords_hint">أضف كلمات مفتاحية</string>
     <string name="grid_drag_hint">اضغط مطولاً على صورة ثم مرر لتحديد مجموعة، أو انتظر لحظة واسحبها إلى أي تطبيق</string>
+    <string name="ocr_add_contact">إضافة إلى جهات الاتصال</string>
+    <string name="ocr_add_event">إضافة إلى التقويم</string>
+    <string name="ocr_lookup">بحث سريع</string>
 </resources>
