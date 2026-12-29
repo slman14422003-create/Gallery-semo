@@ -32,6 +32,8 @@ final class PullDown {
         String label = "";
         String value;                 // grey text on the trailing side (submenus)
         int icon;                     // trailing icon, 0 = none
+        int lead;                     // leading icon (after the check column), 0 = none
+        boolean header;               // small grey caption row such as "Filter:"
         boolean checked, destructive, keepOpen, separator;
         List<Row> children;           // submenu
         Runnable run;
@@ -78,6 +80,13 @@ final class PullDown {
         return r;
     }
 
+    static Row header(String label) {
+        Row r = new Row();
+        r.label = label;
+        r.header = true;
+        return r;
+    }
+
     static Row separator() {
         Row r = new Row();
         r.separator = true;
@@ -101,18 +110,13 @@ final class PullDown {
     static PopupWindow show(Activity a, View anchor, List<Row> rows) {
         if (rows.isEmpty()) return null;
         final int pad = Ui.dp(a, 14);
-        final int cardW = Ui.dp(a, 254);
+        final int cardW = Ui.dp(a, 262);
         FrameLayout wrap = new FrameLayout(a);
         wrap.setPadding(pad, pad, pad, pad);
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(Ui.dp(a, 24));
-        g.setColor(Ui.color(a, R.color.surface));
-        g.setStroke(Math.max(1, Ui.dp(a, 1) / 2), Ui.color(a, R.color.stroke_soft));
-        card.setBackground(g);
-        card.setClipToOutline(true);
-        card.setElevation(Ui.dp(a, 12));
+        final GlassPanel glass = Glass.panel(a, Glass.find(a), Ui.dp(a, 26), Glass.sheet(a));
+        glass.setElevation(Ui.dp(a, 12));
         ScrollView sv = new ScrollView(a);
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -132,7 +136,8 @@ final class PullDown {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         int h = Math.min(maxH, card.getMeasuredHeight());
         wrap.removeAllViews();
-        wrap.addView(sv, new FrameLayout.LayoutParams(-1, h));
+        glass.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        wrap.addView(glass, new FrameLayout.LayoutParams(-1, h));
 
         boolean rtl = a.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         int[] o = new int[2];
@@ -146,12 +151,12 @@ final class PullDown {
         int y = up ? o[1] - h - pad - Ui.dp(a, 6) : below;           // near the bottom edge the menu opens upward
         pw.showAtLocation(anchor.getRootView(), Gravity.TOP | Gravity.LEFT, x, y);
         float anchorCenter = o[0] + anchor.getWidth() / 2f;
-        sv.setPivotX(Math.max(0f, Math.min(cardW, anchorCenter - (x + pad))));
-        sv.setPivotY(up ? h : 0f);
-        sv.setScaleX(0.5f);
-        sv.setScaleY(0.35f);
-        sv.setAlpha(0f);
-        sv.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320)
+        glass.setPivotX(Math.max(0f, Math.min(cardW, anchorCenter - (x + pad))));
+        glass.setPivotY(up ? h : 0f);
+        glass.setScaleX(0.5f);
+        glass.setScaleY(0.35f);
+        glass.setAlpha(0f);
+        glass.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).start();
         return pw;
     }
@@ -185,12 +190,23 @@ final class PullDown {
             card.addView(band(Ui.dp(a, 6)));
         }
         boolean anyCheck = false;
-        for (Row r : rows) anyCheck |= r.checked || (r.run != null && !r.separator && r.children == null && isChoice(r));
+        for (Row r : rows) anyCheck |= r.checked || (r.run != null && !r.separator && !r.header && r.children == null && isChoice(r));
         boolean prevWasRow = false;
         for (int i = 0; i < rows.size(); i++) {
             final Row r = rows.get(i);
             if (r.separator) {
                 card.addView(band(Ui.dp(a, 8)));
+                prevWasRow = false;
+                continue;
+            }
+            if (r.header) {
+                TextView hd = new TextView(a);
+                hd.setText(r.label);
+                hd.setTextSize(15f);
+                hd.setTextColor(Ui.color(a, R.color.text_secondary));
+                hd.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+                hd.setPaddingRelative(Ui.dp(a, 18), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 4));
+                card.addView(hd, new LinearLayout.LayoutParams(-1, -2));
                 prevWasRow = false;
                 continue;
             }
@@ -205,7 +221,7 @@ final class PullDown {
     }
 
     private static boolean isChoice(Row r) {
-        return r.icon == 0 && r.value == null && !r.destructive;
+        return r.icon == 0 && r.lead == 0 && r.value == null && !r.destructive;
     }
 
     private View rowView(final Row r, boolean reserveCheck) {
@@ -221,6 +237,14 @@ final class PullDown {
             ck.setImageTintList(ColorStateList.valueOf(Ui.color(a, R.color.accent)));
             ck.setVisibility(r.checked ? View.VISIBLE : View.INVISIBLE);
             row.addView(ck, new LinearLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 22)));
+        }
+        if (r.lead != 0) {
+            ImageView li = new ImageView(a);
+            li.setImageResource(r.lead);
+            li.setImageTintList(ColorStateList.valueOf(col));
+            LinearLayout.LayoutParams lip = new LinearLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24));
+            lip.setMarginEnd(Ui.dp(a, 12));
+            row.addView(li, lip);
         }
         TextView t = new TextView(a);
         t.setText(r.label);
@@ -288,7 +312,7 @@ final class PullDown {
 
     private View band(int h) {
         View d = new View(a);
-        d.setBackgroundColor(Ui.color(a, R.color.neutral_soft));
+        d.setBackgroundColor(Appearance.isNight(a) ? 0x24FFFFFF : 0x1A000000);
         d.setLayoutParams(new LinearLayout.LayoutParams(-1, h));
         return d;
     }

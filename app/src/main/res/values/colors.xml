@@ -24,4 +24,13 @@
     <color name="ok">#34C759</color>
     <color name="bad">#FF3B30</color>
     <color name="ic_launcher_bg">#F7FAFF</color>
+    <color name="photos_petal_1">#F5503C</color>
+    <color name="photos_petal_2">#FC9A2B</color>
+    <color name="photos_petal_3">#FFD21F</color>
+    <color name="photos_petal_4">#8ACF3A</color>
+    <color name="photos_petal_5">#2FC36B</color>
+    <color name="photos_petal_6">#2F8CF2</color>
+    <color name="photos_petal_7">#8D55D9</color>
+    <color name="photos_petal_8">#EC4A8C</color>
+    <color name="photos_icon_bg">#FFFFFF</color>
 </resources>

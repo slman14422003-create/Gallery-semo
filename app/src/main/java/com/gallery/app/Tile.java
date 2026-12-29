@@ -56,20 +56,14 @@ final class Tile extends FrameLayout {
             videoBadge = new LinearLayout(c);
             videoBadge.setOrientation(LinearLayout.HORIZONTAL);
             videoBadge.setGravity(Gravity.CENTER_VERTICAL);
-            videoBadge.setBackground(badgeBg());
-            videoBadge.setPadding(Ui.dp(c, 6), Ui.dp(c, 2), Ui.dp(c, 7), Ui.dp(c, 2));
-            ImageView pi = new ImageView(c);
-            pi.setImageResource(R.drawable.ic_play_fill);
-            pi.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
-            videoBadge.addView(pi, new LinearLayout.LayoutParams(Ui.dp(c, 13), Ui.dp(c, 13)));
             durText = new TextView(c);
             durText.setTextColor(0xFFFFFFFF);
-            durText.setTextSize(11);
-            durText.setTypeface(Typeface.DEFAULT_BOLD);
-            durText.setPadding(Ui.dp(c, 3), 0, 0, 0);
+            durText.setTextSize(12);
+            durText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            durText.setShadowLayer(Ui.dp(c, 2), 0, Ui.dp(c, 1), 0x99000000);
             videoBadge.addView(durText);
-            LayoutParams vp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-            vp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
+            LayoutParams vp = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            vp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 7), Ui.dp(c, 6));
             addView(videoBadge, vp);
         }
         return videoBadge;

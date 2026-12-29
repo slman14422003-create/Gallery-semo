@@ -278,3 +278,15 @@ Task: iOS 27 info panel, sparkle edit icon, library header and menu, grid zoom a
 - MediaGrid.setCols: pinch / column menu now animates the tiles from their old rectangles to the new ones (280ms decelerate, new tiles fade in); recycled tiles reset their transform and alpha.
 - Library header: no big title or subtitle on the main Library (albums and search keep theirs); the photo / video counts are drawn as a centered footer under the last tile; Select pill is 44dp with primary-colour bold text; filter rows in the view-options menu got trailing icons.
 - Not compiled here (no Android SDK): build on CI.
+
+---
+
+Task: match the iOS 27 Photos library screenshots (menu, header, tab bar, grid, icon, splash)
+
+- The user's iOS 27 screenshots show: large "Library" title with "4,687 Items" under it (so the title and count came back, the footer count is no longer drawn), a round glass button with three lines plus a glass "Select" pill; the filter menu is a blurred glass popup with a "Filter:" caption, leading icons, a check at the far left, "Remove Filter" and "View Options >"; a compact floating tab bar (Library / Collections) with the round search button separate at the opposite edge; a 3-column square grid with hairline gaps; duration as plain white text on the tile.
+- PullDown: now a GlassPanel (Glass.find(activity) source, Glass.sheet tint) instead of a solid card; rows can have a leading icon (Row.lead) and a caption row (PullDown.header); bands between groups are translucent.
+- MediaGrid menu: Filter: header, All Items, Favorites, Rating > (5 to 1 stars, Unrated; filter code 10 + stars, 10 = unrated, uses Meta.rating), Media Types > (Photos, Videos), Remove Filter (only when a filter is on), View Options > (Grouping, Sort by, Columns). Search mode shows only the view options. New icons ic_lines, ic_grid, ic_star, ic_minus_circle. Strings menu_filter, f_all_items, media_types, remove_filter, items_count (ar, en).
+- NavBar: capsule is 196dp x 56dp at the start edge, search circle 56dp at the end edge (spacer between). Tile: video badge is plain white 12sp text bottom-right with a soft shadow, no pill or play icon. Grid: hairline gaps (item decoration, tiles only).
+- Launcher icon redrawn as the 8-petal Photos flower: petals use @color/photos_petal_1..8 and background @color/photos_icon_bg (values and values-night, edit these to recolour; monochrome layer for themed icons). Splash: plain @color/bg screen with an empty icon (ic_splash_empty), no animation, 220ms fade into the app; old anim_splash.xml and ic_splash_folder.xml are unused.
+- Limits: the petals cannot use multiply blending in a vector, so overlaps are approximated with 0.9 alpha; glass blur needs the app's GlassSource (it falls back to a plain tint when none is found).
+- Not compiled here (no Android SDK): build on CI.

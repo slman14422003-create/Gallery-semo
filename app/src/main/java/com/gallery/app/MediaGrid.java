@@ -169,7 +169,8 @@ public class MediaGrid extends LinearLayout {
         pill.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
         GradientDrawable pg = new GradientDrawable();
         pg.setCornerRadius(Ui.dp(a, 22));
-        pg.setColor(Ui.color(a, R.color.field));
+        pg.setColor(Appearance.isNight(a) ? 0x59404044 : 0x66FFFFFF);
+        pg.setStroke(Math.max(1, Ui.dp(a, 1) / 2), Appearance.isNight(a) ? 0x33FFFFFF : 0x1A000000);
         pill.setBackground(pg);
         Ui.press(a, pill);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, Ui.dp(a, 44));
@@ -276,6 +277,15 @@ public class MediaGrid extends LinearLayout {
         rv.setDrawingCacheEnabled(false);
         rv.setClipToPadding(false);
         rv.setPadding(Ui.dp(a, 1), 0, Ui.dp(a, 1), Ui.dp(a, 96));   // bottom room so the last row clears the floating tab bar
+        rv.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override
+            public void getItemOffsets(android.graphics.Rect out, View v, RecyclerView parent, RecyclerView.State state) {
+                RecyclerView.ViewHolder vh = parent.getChildViewHolder(v);
+                if (vh.getItemViewType() != 1) return;
+                int g = Math.max(1, Ui.dp(act, 1) / 2 + 1);
+                out.set(g, g, g, g);     // hairline gaps between the tiles, like the iOS 27 library
+            }
+        });
         rv.addItemDecoration(new RecyclerView.ItemDecoration() {
             private final Paint footPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -608,6 +618,7 @@ public class MediaGrid extends LinearLayout {
     // ------------------------------------------------------------------ data
 
     private void setFilter(int f) {
+        if (f >= 10) Meta.ensure(act);
         filter = f;
         for (int i = 0; i < chips.size(); i++) Ui.setChip(act, chips.get(i), i == f);
         rebuild();
@@ -662,6 +673,10 @@ public class MediaGrid extends LinearLayout {
     private boolean matches(Media m, int f, SmartSearch.Query q) {
         if (f == 1 && m.video) return false;
         if (f == 2 && !m.video) return false;
+        if (f >= 10) {
+            int rt = Meta.rating(m);
+            if (f == 10 ? rt != 0 : rt != f - 10) return false;
+        }
         boolean fav = f == 3 || q.fav ? Library.isFav(act, m) : false;
         if (f == 3 && !fav) return false;
         return q.matches(m, fav);
@@ -849,8 +864,8 @@ public class MediaGrid extends LinearLayout {
             return;
         }
         boolean lib = mode == PHOTOS && baseTitle.isEmpty();
-        title.setVisibility(lib ? GONE : VISIBLE);
-        subtitle.setVisibility(lib ? GONE : VISIBLE);
+        title.setVisibility(VISIBLE);
+        subtitle.setVisibility(VISIBLE);
         btnBack.setImageResource(R.drawable.ic_back);
         btnBack.setVisibility(onBack != null ? VISIBLE : GONE);
         headerIcon.setVisibility(GONE);
@@ -860,11 +875,11 @@ public class MediaGrid extends LinearLayout {
             if (m.video) videos++;
             else photos++;
         }
-        subtitle.setText(act.getString(R.string.counts, photos, videos));
-        footerText = lib ? act.getString(R.string.counts, photos, videos) : "";
-        rv.invalidate();
+        subtitle.setText(lib ? act.getString(R.string.items_count, java.text.NumberFormat.getIntegerInstance().format(photos + videos))
+                : act.getString(R.string.counts, photos, videos));
+        footerText = "";
         btnA1.setVisibility(GONE);
-        btnA2.setImageResource(R.drawable.ic_more);
+        btnA2.setImageResource(mode == SEARCH ? R.drawable.ic_more : R.drawable.ic_lines);
         btnA2.setContentDescription(act.getString(R.string.view_options));
         btnDel.setVisibility(GONE);
         if (!act.getString(R.string.select).contentEquals(pill.getText())) {
@@ -1119,17 +1134,7 @@ public class MediaGrid extends LinearLayout {
 
     private void showOptions(View anchor) {
         final List<PullDown.Row> rows = new ArrayList<>();
-        if (mode != SEARCH) {                                   // the filter chips moved into this menu
-            int[] fn = {R.string.f_all, R.string.f_photos, R.string.f_videos, R.string.f_favorites};
-            for (int i = 0; i < fn.length; i++) {
-                final int f = i;
-                PullDown.Row fr = PullDown.choice(act.getString(fn[i]), filter == i, () -> setFilter(f));
-                int[] fi = {0, R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_heart};
-                fr.icon = fi[i];
-                rows.add(fr);
-            }
-            rows.add(PullDown.separator());
-        }
+        final List<PullDown.Row> view = new ArrayList<>();
         int[] gn = {R.string.opt_group_none, R.string.opt_group_day, R.string.opt_group_month};
         int g = Store.intPref(act, "group", 1);
         List<PullDown.Row> group = new ArrayList<>();
@@ -1140,7 +1145,7 @@ public class MediaGrid extends LinearLayout {
                 rebuild();
             }).keepOpen());
         }
-        rows.add(PullDown.sub(act.getString(R.string.opt_group), act.getString(gn[g]), group));
+        view.add(PullDown.sub(act.getString(R.string.opt_group), act.getString(gn[g]), group));
         int[] sn = {R.string.opt_sort_taken, R.string.opt_sort_added};
         int so = Store.intPref(act, "sort", 0);
         List<PullDown.Row> sort = new ArrayList<>();
@@ -1151,15 +1156,54 @@ public class MediaGrid extends LinearLayout {
                 rebuild();
             }).keepOpen());
         }
-        rows.add(PullDown.sub(act.getString(R.string.opt_sort), act.getString(sn[so]), sort));
+        view.add(PullDown.sub(act.getString(R.string.opt_sort), act.getString(sn[so]), sort));
         List<PullDown.Row> columns = new ArrayList<>();
         for (int c = 2; c <= 6; c++) {
             final int v = c;
             columns.add(PullDown.choice(String.valueOf(c), cols == c, () -> setCols(v)).keepOpen());
         }
-        rows.add(PullDown.sub(act.getString(R.string.opt_columns), String.valueOf(cols), columns));
+        view.add(PullDown.sub(act.getString(R.string.opt_columns), String.valueOf(cols), columns));
+
+        if (mode == SEARCH) {
+            rows.addAll(view);
+        } else {
+            rows.add(PullDown.header(act.getString(R.string.menu_filter)));
+            rows.add(filterRow(R.string.f_all_items, R.drawable.ic_grid, 0));
+            rows.add(filterRow(R.string.f_favorites, R.drawable.ic_heart, 3));
+            List<PullDown.Row> rate = new ArrayList<>();
+            for (int r = 5; r >= 1; r--) {
+                StringBuilder st = new StringBuilder();
+                for (int k = 0; k < r; k++) st.append('\u2605');
+                final int f = 10 + r;
+                rate.add(PullDown.choice(st.toString(), filter == f, () -> setFilter(f)));
+            }
+            rate.add(PullDown.choice(act.getString(R.string.i_unrated), filter == 10, () -> setFilter(10)));
+            PullDown.Row rr = PullDown.sub(act.getString(R.string.i_rating), "", rate);
+            rr.lead = R.drawable.ic_star;
+            rows.add(rr);
+            List<PullDown.Row> types = new ArrayList<>();
+            types.add(PullDown.choice(act.getString(R.string.f_photos), filter == 1, () -> setFilter(1)));
+            types.add(PullDown.choice(act.getString(R.string.f_videos), filter == 2, () -> setFilter(2)));
+            PullDown.Row mr = PullDown.sub(act.getString(R.string.media_types), "", types);
+            mr.lead = R.drawable.ic_image;
+            rows.add(mr);
+            if (filter != 0) {
+                rows.add(PullDown.separator());
+                PullDown.Row rm = PullDown.action(act.getString(R.string.remove_filter), 0, () -> setFilter(0));
+                rm.lead = R.drawable.ic_minus_circle;
+                rows.add(rm);
+            }
+            rows.add(PullDown.separator());
+            rows.add(PullDown.sub(act.getString(R.string.view_options), "", view));
+        }
         if (popup != null && popup.isShowing()) popup.dismiss();
         popup = PullDown.show(act, anchor, rows);
+    }
+
+    private PullDown.Row filterRow(int label, int icon, final int f) {
+        PullDown.Row r = PullDown.choice(act.getString(label), filter == f, () -> setFilter(f));
+        r.lead = icon;
+        return r;
     }
 
     private interface IntCb {

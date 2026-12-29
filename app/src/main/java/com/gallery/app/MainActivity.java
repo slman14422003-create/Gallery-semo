@@ -60,13 +60,8 @@ public class MainActivity extends BaseActivity implements Library.Listener {
         splash.setOnExitAnimationListener(provider -> {
             try {
                 final View sv = provider.getView();
-                View ic = provider.getIconView();
-                if (ic != null) {
-                    ic.animate().scaleX(1.7f).scaleY(1.7f).alpha(0f).setDuration(360)
-                            .setInterpolator(new android.view.animation.AccelerateInterpolator(1.2f)).start();
-                }
                 if (sv != null) {
-                    sv.animate().alpha(0f).setStartDelay(140).setDuration(320).withEndAction(() -> provider.remove()).start();
+                    sv.animate().alpha(0f).setDuration(220).withEndAction(provider::remove).start();
                 } else {
                     provider.remove();
                 }

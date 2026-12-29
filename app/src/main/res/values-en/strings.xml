@@ -472,4 +472,9 @@
     <string name="ocr_add_event">Add to Calendar</string>
     <string name="ocr_lookup">Look Up</string>
     <string name="i_unrated">Unrated</string>
+    <string name="menu_filter">Filter:</string>
+    <string name="f_all_items">All Items</string>
+    <string name="media_types">Media Types</string>
+    <string name="remove_filter">Remove Filter</string>
+    <string name="items_count">%1$s Items</string>
 </resources>

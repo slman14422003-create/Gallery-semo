@@ -477,4 +477,9 @@
     <string name="ocr_add_event">إضافة إلى التقويم</string>
     <string name="ocr_lookup">بحث سريع</string>
     <string name="i_unrated">بدون تقييم</string>
+    <string name="menu_filter">تصفية:</string>
+    <string name="f_all_items">كل العناصر</string>
+    <string name="media_types">أنواع الوسائط</string>
+    <string name="remove_filter">إزالة التصفية</string>
+    <string name="items_count">%1$s عنصر</string>
 </resources>

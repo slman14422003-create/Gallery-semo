@@ -148,7 +148,8 @@ final class NavBar {
         thumb.setAlpha(0f);
         capsule.addView(thumb, new FrameLayout.LayoutParams(Ui.dp(a, 80), Ui.dp(a, 54), Gravity.LEFT | Gravity.TOP));
         capsule.addView(bar, new FrameLayout.LayoutParams(-1, -1));
-        row.addView(capsule, new LinearLayout.LayoutParams(0, Ui.dp(a, 64), 1f));
+        row.addView(capsule, new LinearLayout.LayoutParams(Ui.dp(a, 196), Ui.dp(a, 56)));
+        row.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));      // the search circle sits at the far edge
         bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> settleThumb());
         capsule.setOnTouchListener(this::onCapsuleTouch);
 
@@ -161,7 +162,7 @@ final class NavBar {
             ImageView icon = new ImageView(a);
             icon.setImageResource(iconRes[i]);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24)));
+            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(a, 25), Ui.dp(a, 25)));
 
             TextView t = new TextView(a);
             t.setText(labelRes[i]);
@@ -199,10 +200,10 @@ final class NavBar {
         ImageView si = new ImageView(a);
         si.setImageResource(iconRes[SEARCH]);
         si.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        circle.addView(si, new FrameLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 26), Gravity.CENTER));
+        circle.addView(si, new FrameLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24), Gravity.CENTER));
         hook(circle, SEARCH);
         circle.setTag(R.id.tag_elastic, Boolean.TRUE);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(a, 64), Ui.dp(a, 64));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(a, 56), Ui.dp(a, 56));
         cp.setMarginStart(Ui.dp(a, 10));
         row.addView(circle, cp);
         items[SEARCH] = circle;
