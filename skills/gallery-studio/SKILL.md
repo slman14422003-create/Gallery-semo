@@ -302,3 +302,11 @@ Task: player spinner, glass legibility, Hidden vault, editor AI fix, lag audit
 - Lag audit (read only): grid already has item cache 30, fixed size, Glide RGB_565 with disk cache and preload, pool 60. Likely remaining costs: live glass blur on many panels at once (LiquidGlass quality setting), notifyDataSetChanged on column change, the new elevation shadows on glass.
 - Not done: video editor and image editor visual redesign (no screenshots to compare), settings audit.
 - Not compiled here (no Android SDK): build on CI.
+
+---
+
+Fix: vault lock button did not show in the Library header
+
+- Cause: Glass.encase(btnA1) wraps the button in a GlassPanel created while the button was GONE, so the panel stayed GONE; the panel mirrors its child only through requestLayout, which never reaches a panel that is hidden (its own layout-requested flag stays set). Fix: MediaGrid keeps a1Panel and showA1(boolean) toggles the panel and the button together (library mode on, selection mode off).
+- Rule: for any encased button that starts hidden, toggle the returned GlassPanel as well.
+- Not compiled here (no Android SDK): build on CI.

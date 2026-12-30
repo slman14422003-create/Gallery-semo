@@ -68,6 +68,7 @@ public class MediaGrid extends LinearLayout {
     private LinearLayout topBlock;
     private ScrollHeader scroller;
     private final ImageButton btnBack, btnA1, btnA2, btnDel;
+    private GlassPanel a1Panel;
     private final TextView pill;
     private final ImageView headerIcon;
     private final LinearLayout chipRow;
@@ -181,7 +182,7 @@ public class MediaGrid extends LinearLayout {
         btnA1.setOnClickListener(v -> Hidden.openVault(act));
         btnA2.setVisibility(VISIBLE);
         Glass.encase(btnBack);        // liquid glass capsules for the header buttons
-        Glass.encase(btnA1);
+        a1Panel = Glass.encase(btnA1);
         Glass.encase(btnA2);
         Glass.encase(btnDel);
 
@@ -844,6 +845,12 @@ public class MediaGrid extends LinearLayout {
         v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(new DecelerateInterpolator(1.5f)).start();
     }
 
+    /** The vault button sits on a glass capsule that was created hidden, and a hidden capsule does not follow its button: toggle both. */
+    private void showA1(boolean on) {
+        btnA1.setVisibility(on ? VISIBLE : GONE);
+        if (a1Panel != null) a1Panel.setVisibility(on ? VISIBLE : GONE);
+    }
+
     private void updateHeader() {
         if (scroller != null) scroller.setPinned(selecting);   // selection actions stay visible
         if (selecting) {
@@ -853,7 +860,7 @@ public class MediaGrid extends LinearLayout {
             subtitle.setVisibility(GONE);
             btnBack.setVisibility(GONE);
             headerIcon.setVisibility(GONE);
-            btnA1.setVisibility(GONE);
+            showA1(false);
             btnA2.setImageResource(R.drawable.ic_more);
             btnA2.setContentDescription(act.getString(R.string.view_options));
             btnDel.setVisibility(GONE);
@@ -880,7 +887,7 @@ public class MediaGrid extends LinearLayout {
         subtitle.setText(lib ? act.getString(R.string.items_count, java.text.NumberFormat.getIntegerInstance().format(photos + videos))
                 : act.getString(R.string.counts, photos, videos));
         footerText = "";
-        btnA1.setVisibility(lib ? VISIBLE : GONE);
+        showA1(lib);
         if (lib) btnA1.setImageResource(R.drawable.ic_lock);
         btnA2.setImageResource(mode == SEARCH ? R.drawable.ic_more : R.drawable.ic_lines);
         btnA2.setContentDescription(act.getString(R.string.view_options));
