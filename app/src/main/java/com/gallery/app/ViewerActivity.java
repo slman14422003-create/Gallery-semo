@@ -1109,6 +1109,7 @@ public class ViewerActivity extends BaseActivity {
         List<IosMenu.Item> items = new ArrayList<>();
         items.add(new IosMenu.Item(R.string.edit, R.drawable.ic_sparkle, false, this::openEditor));
         items.add(new IosMenu.Item(R.string.info, R.drawable.ic_info, false, () -> InfoSheet.show(this, cur())));
+        items.add(new IosMenu.Item(Hidden.is(this, cur()) ? R.string.unhide : R.string.hide, R.drawable.ic_lock, false, this::toggleHidden));
         if (!cur().video) items.add(new IosMenu.Item(R.string.live_text, R.drawable.ic_live_text, false, this::toggleLive));
         if (list.size() > 1) items.add(new IosMenu.Item(R.string.slideshow, R.drawable.ic_play, false, this::startSlideshow));
         popup = IosMenu.show(this, moreBtn, items);
@@ -1491,6 +1492,17 @@ public class ViewerActivity extends BaseActivity {
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    private void toggleHidden() {
+        dropLayer();
+        stopSlideshow();
+        final Media m = cur();
+        final boolean hide = !Hidden.is(this, m);
+        Library.setHidden(this, java.util.Collections.singletonList(m), hide);
+        Toast.makeText(this, hide ? R.string.hidden_done : R.string.unhidden_done, Toast.LENGTH_SHORT).show();
+        closedByHero = false;
+        if (!isFinishing() && !isDestroyed()) finish();
     }
 
     private void deleteCurrent() {

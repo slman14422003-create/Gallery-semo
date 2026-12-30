@@ -477,4 +477,11 @@
     <string name="media_types">Media Types</string>
     <string name="remove_filter">Remove Filter</string>
     <string name="items_count">%1$s Items</string>
+    <string name="vault_title">Hidden</string>
+    <string name="vault_unlock">Unlock Hidden</string>
+    <string name="vault_need_lock">Set a screen lock (fingerprint, PIN or pattern) on your phone first</string>
+    <string name="hide">Hide</string>
+    <string name="unhide">Unhide</string>
+    <string name="hidden_done">Moved to Hidden</string>
+    <string name="unhidden_done">Back in the library</string>
 </resources>

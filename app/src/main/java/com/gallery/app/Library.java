@@ -28,6 +28,8 @@ public final class Library {
     }
 
     public static volatile List<Media> all = new ArrayList<>();
+    /** What the user hid; only the Hidden screen reads it (after the phone's fingerprint or screen lock). */
+    public static volatile List<Media> hidden = new ArrayList<>();
     public static volatile boolean loaded = false;
     /** Bumped whenever the library list or the favourites change, so screens can skip rebuilding when nothing happened. */
     public static volatile int version = 0;
@@ -74,7 +76,8 @@ public final class Library {
             }
             if (g != GEN.get()) return;
             MAIN.post(() -> {
-                all = r;
+                all = Hidden.visible(app, r);
+                hidden = Hidden.only(app, r);
                 loaded = true;
                 version++;
                 for (Listener l : LISTENERS) l.onLibraryChanged();
@@ -109,6 +112,27 @@ public final class Library {
         for (Listener l : LISTENERS) l.onLibraryChanged();
         final Context app = c.getApplicationContext();
         MAIN.postDelayed(() -> reload(app), 500);
+    }
+
+    /** Moves items into or out of the Hidden vault. */
+    public static void setHidden(Context c, List<Media> items, boolean hide) {
+        if (items == null || items.isEmpty()) return;
+        Hidden.set(c, items, hide);
+        if (hide) {
+            List<Media> h = new ArrayList<>(hidden);
+            h.addAll(items);
+            hidden = h;
+            removeNow(c, items);
+        } else {
+            final Set<String> k = new HashSet<>();
+            for (Media m : items) k.add(m.key());
+            List<Media> h = new ArrayList<>();
+            for (Media m : hidden) if (!k.contains(m.key())) h.add(m);
+            hidden = h;
+            version++;
+            for (Listener l : LISTENERS) l.onLibraryChanged();
+            reload(c.getApplicationContext());
+        }
     }
 
     /** Reloads automatically when photos are added, edited or deleted by any app. */
@@ -199,6 +223,7 @@ public final class Library {
     }
 
     public static List<Media> itemsFor(Context c, int kind, long bucketId) {
+        if (kind == Album.HIDDEN) return new ArrayList<>(hidden);
         ensureFavs(c);
         List<Media> out = new ArrayList<>();
         for (Media m : all) {

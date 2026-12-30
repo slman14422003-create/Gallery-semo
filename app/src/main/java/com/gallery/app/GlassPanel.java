@@ -40,6 +40,8 @@ final class GlassPanel extends FrameLayout {
     private final Paint sheenPaint = new Paint();
     private final Paint hairPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rimRect = new RectF();
     private final int[] loc = new int[2];
     private final int[] srcLoc = new int[2];
@@ -86,6 +88,13 @@ final class GlassPanel extends FrameLayout {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) rimPaint.setBlendMode(BlendMode.PLUS);
         hairPaint.setStyle(Paint.Style.STROKE);
         hairPaint.setStrokeWidth(Math.max(1f, density * 0.5f));
+        edgePaint.setStyle(Paint.Style.STROKE);
+        edgePaint.setStrokeWidth(Math.max(1f, density * 0.75f));
+        setElevation(3f * density);        // a soft contact shadow so the glass keeps its shape over white pictures
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            setOutlineAmbientShadowColor(0x33000000);
+            setOutlineSpotShadowColor(0x59000000);
+        }
         setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
@@ -269,6 +278,8 @@ final class GlassPanel extends FrameLayout {
         sheenPaint.setShader(new LinearGradient(0f, 0f, 0f, h * 0.6f,
                 dark ? 0x24FFFFFF : 0x59FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         hairPaint.setColor(dark ? 0x1AFFFFFF : 0x12000000);
+        edgePaint.setColor(dark ? 0x38000000 : 0x24000000);
+        shadePaint.setColor(dark ? 0x30000000 : 0x00000000);
     }
 
     @Override
@@ -298,12 +309,14 @@ final class GlassPanel extends FrameLayout {
             int a = Math.min(flatAlpha, Math.round(baseAlpha * LiquidGlass.tintScale() * 1.5f) + 0x20);
             tintPaint.setColor((tint & 0x00FFFFFF) | (a << 24));
         }
+        if (shadePaint.getColor() != 0) canvas.drawRect(0f, 0f, w, h, shadePaint);     // keeps white icons readable over a white photo
         canvas.drawRect(0f, 0f, w, h, tintPaint);
         if (liquid && LiquidGlass.quality() != LiquidGlass.QUALITY_FLAT) {
             canvas.drawRect(0f, 0f, w, h * 0.6f, sheenPaint);
             canvas.drawRoundRect(rimRect, r, r, rimPaint);
             canvas.drawRoundRect(rimRect, r, r, hairPaint);
         }
+        canvas.drawRoundRect(rimRect, r, r, edgePaint);                                  // a thin dark edge that survives any backdrop
         if (!clipOutline) canvas.restore();
     }
 

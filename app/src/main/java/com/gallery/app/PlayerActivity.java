@@ -144,7 +144,7 @@ public class PlayerActivity extends BaseActivity {
         }
     };
     private final Runnable spinnerShow = () -> {
-        if (spinnerWanted && spinner != null) PlayerFx.pop(spinner, true, 0.8f);
+        if (spinnerWanted && spinner != null) PlayerFx.pop(spinner, true, 1f);
     };
     private final Runnable posterFallback = this::hidePoster;
     private final Runnable lockHide = () -> {
@@ -449,7 +449,7 @@ public class PlayerActivity extends BaseActivity {
 
         spinner = new SpinnerView(this);
         spinner.setColor(Color.WHITE);
-        root.addView(spinner, new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52), Gravity.CENTER));
+        root.addView(spinner, new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER));
         spinner.setVisibility(View.GONE);
 
         lockFab = glassButton(R.drawable.ic_lock_fill, R.string.t_unlock);
@@ -758,7 +758,7 @@ public class PlayerActivity extends BaseActivity {
      * source is what failed) and plays the local copy. {@code check}: only copy when the source is not seekable.
      */
     private void cacheAndPlay(final Media m, final long start, final boolean check) {
-        spinNow();
+        spin(true);
         final int token = ++cacheToken;
         new Thread(() -> {
             Uri r = null;
@@ -1103,7 +1103,7 @@ public class PlayerActivity extends BaseActivity {
     private void spin(boolean on) {
         spinnerWanted = on;
         ui.removeCallbacks(spinnerShow);
-        if (on) ui.postDelayed(spinnerShow, 320);
+        if (on) ui.postDelayed(spinnerShow, 650);
         else PlayerFx.pop(spinner, false, 0.8f);
     }
 

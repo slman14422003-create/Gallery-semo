@@ -39,7 +39,7 @@ public class SpinnerView extends View {
     private void start() {
         if (anim != null || getVisibility() != VISIBLE || !isAttachedToWindow()) return;
         anim = ValueAnimator.ofInt(0, SPOKES);
-        anim.setDuration(900);
+        anim.setDuration(1000);
         anim.setRepeatCount(ValueAnimator.INFINITE);
         anim.setInterpolator(new LinearInterpolator());
         anim.addUpdateListener(a -> {

@@ -40,20 +40,29 @@ final class AutoEnhance {
         small.recycle();
 
         long sumR = 0, sumG = 0, sumB = 0;
+        int neutral = 0;
         double sumY = 0, sumY2 = 0;
         int[] hist = new int[256];
         for (int p : px) {
             int rr = (p >> 16) & 255, gg = (p >> 8) & 255, bb = p & 255;
-            sumR += rr;
-            sumG += gg;
-            sumB += bb;
             double y = 0.299 * rr + 0.587 * gg + 0.114 * bb;
             sumY += y;
             sumY2 += y * y;
-            hist[(int) y]++;
+            hist[Math.min(255, (int) y)]++;
+            // white balance only looks at plain, well exposed pixels: a red sunset or green grass is not a colour cast
+            int mx = Math.max(rr, Math.max(gg, bb)), mn = Math.min(rr, Math.min(gg, bb));
+            if (y > 25 && y < 230 && mx > 0 && (mx - mn) / (float) mx < 0.45f) {
+                sumR += rr;
+                sumG += gg;
+                sumB += bb;
+                neutral++;
+            }
         }
         int n = px.length;
-        float avgR = sumR / (float) n, avgG = sumG / (float) n, avgB = sumB / (float) n;
+        boolean balance = neutral >= n * 0.06f;
+        float avgR = balance ? sumR / (float) neutral : 128f;
+        float avgG = balance ? sumG / (float) neutral : 128f;
+        float avgB = balance ? sumB / (float) neutral : 128f;
         float gray = (avgR + avgG + avgB) / 3f;
         double mean = sumY / n;
         double sd = Math.sqrt(Math.max(1.0, sumY2 / n - mean * mean));
@@ -64,6 +73,7 @@ final class AutoEnhance {
         float range = Math.max(1, hi - lo);
 
         r.brightness = clamp((float) ((124 - mean) * 0.5 / 90.0), -0.3f, 0.3f);
+        if (hi < 140) r.brightness = Math.min(r.brightness, 0.12f);     // a night scene has no highlights: do not wash it out
 
         float fromRange = 170f / range;
         float fromSd = (float) (58.0 / sd);
@@ -73,8 +83,8 @@ final class AutoEnhance {
         // Gray-world white balance: push the channel(s) that are off-neutral back towards the overall
         // average, expressed in the same warmth / tint units the manual sliders already use.
         float gainR = gray / Math.max(8f, avgR), gainG = gray / Math.max(8f, avgG), gainB = gray / Math.max(8f, avgB);
-        r.warmth = clamp(((gainR - 1f) - (gainB - 1f)) / 0.44f, -0.3f, 0.3f);
-        r.tint = clamp((1f - gainG) / 0.18f, -0.25f, 0.25f);
+        r.warmth = clamp(((gainR - 1f) - (gainB - 1f)) / 0.44f * 0.75f, -0.3f, 0.3f);
+        r.tint = clamp((1f - gainG) / 0.18f * 0.75f, -0.25f, 0.25f);
 
         r.saturation = 0.12f;   // a small, safe lift once the colour cast above is already corrected
     }

@@ -177,6 +177,8 @@ public class MediaGrid extends LinearLayout {
         pp.setMarginStart(Ui.dp(a, 8));
         ((LinearLayout) header).addView(pill, ((LinearLayout) header).indexOfChild(btnA2) + 1, pp);
         btnA1.setVisibility(GONE);
+        btnA1.setContentDescription(act.getString(R.string.vault_title));
+        btnA1.setOnClickListener(v -> Hidden.openVault(act));
         btnA2.setVisibility(VISIBLE);
         Glass.encase(btnBack);        // liquid glass capsules for the header buttons
         Glass.encase(btnA1);
@@ -878,7 +880,8 @@ public class MediaGrid extends LinearLayout {
         subtitle.setText(lib ? act.getString(R.string.items_count, java.text.NumberFormat.getIntegerInstance().format(photos + videos))
                 : act.getString(R.string.counts, photos, videos));
         footerText = "";
-        btnA1.setVisibility(GONE);
+        btnA1.setVisibility(lib ? VISIBLE : GONE);
+        if (lib) btnA1.setImageResource(R.drawable.ic_lock);
         btnA2.setImageResource(mode == SEARCH ? R.drawable.ic_more : R.drawable.ic_lines);
         btnA2.setContentDescription(act.getString(R.string.view_options));
         btnDel.setVisibility(GONE);

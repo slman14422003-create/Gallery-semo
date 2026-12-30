@@ -482,4 +482,11 @@
     <string name="media_types">أنواع الوسائط</string>
     <string name="remove_filter">إزالة التصفية</string>
     <string name="items_count">%1$s عنصر</string>
+    <string name="vault_title">المخفية</string>
+    <string name="vault_unlock">فتح المخفية</string>
+    <string name="vault_need_lock">فعّل قفل الشاشة في هاتفك (بصمة أو رمز أو نمط) أولًا</string>
+    <string name="hide">إخفاء</string>
+    <string name="unhide">إظهار</string>
+    <string name="hidden_done">نُقلت إلى المخفية</string>
+    <string name="unhidden_done">عادت إلى المكتبة</string>
 </resources>
